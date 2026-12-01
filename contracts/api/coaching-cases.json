@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "timezone": "Asia/Shanghai",
+  "profile": {
+    "heightCm": 175,
+    "goal": "增肌",
+    "aiConsent": true
+  },
+  "measurements": [
+    {"date": "2026-11-16", "weightKg": 69.8},
+    {"date": "2026-11-23", "weightKg": 70.0},
+    {"date": "2026-11-30", "weightKg": 70.1}
+  ],
+  "equipmentAndSchedule": {
+    "goal": "增肌，优先安排全身抗阻训练",
+    "equipment": "杠铃、平板卧推凳、哑铃、深蹲架。最小杠铃片每侧 1.25 kg。没有拉力器、腿举机和保护员。训练可用安全杆。",
+    "strength": "卧推 42.5 kg，3 组目标 8–10 次。杠铃深蹲 50 kg 3×8。哑铃划船每侧 16 kg 3×10。",
+    "recovery": "通常工作组之间休息 120 秒",
+    "availability": "每周一和周五训练，每次最多 45 分钟，其余日走路或休息。"
+  },
+  "workouts": [
+    {
+      "id": "bench-1123", "date": "2026-11-23", "title": "上肢训练", "status": "complete",
+      "exercises": [{
+        "id": "bench", "name": "杠铃卧推",
+        "planned": {"id": "bench", "name": "杠铃卧推", "weightKg": 42.5, "sets": 3, "repsMin": 8, "repsMax": 10, "restSeconds": 120, "progression": "连续两次全部工作组动作可控且达到 10 次，再考虑加重 2.5 kg。"},
+        "actualSets": [
+          {"date": "2026-11-23", "weightKg": 42.5, "reps": 10, "completedAt": "2026-11-23T19:15:00+08:00"},
+          {"date": "2026-11-23", "weightKg": 42.5, "reps": 9, "actualRestSeconds": 160, "startedAt": "2026-11-23T19:17:40+08:00"},
+          {"date": "2026-11-23", "weightKg": 42.5, "reps": 8, "actualRestSeconds": 120}
+        ]
+      }]
+    },
+    {
+      "id": "bench-1127", "date": "2026-11-27", "title": "上肢训练", "status": "complete",
+      "exercises": [{
+        "id": "bench", "name": "杠铃卧推",
+        "planned": {"id": "bench", "name": "杠铃卧推", "weightKg": 42.5, "sets": 3, "repsMin": 8, "repsMax": 10, "restSeconds": 120, "progression": "连续两次全部工作组动作可控且达到 10 次，再考虑加重 2.5 kg。"},
+        "actualSets": [
+          {"date": "2026-11-27", "weightKg": 42.5, "reps": 10},
+          {"date": "2026-11-27", "weightKg": 42.5, "reps": 10, "actualRestSeconds": 120},
+          {"date": "2026-11-27", "weightKg": 42.5, "reps": 10, "actualRestSeconds": 120}
+        ]
+      }]
+    },
+    {
+      "id": "bench-1130", "date": "2026-11-30", "title": "上肢训练", "status": "complete",
+      "exercises": [{
+        "id": "bench", "name": "杠铃卧推",
+        "planned": {"id": "bench", "name": "杠铃卧推", "weightKg": 42.5, "sets": 3, "repsMin": 8, "repsMax": 10, "restSeconds": 120, "progression": "连续两次全部工作组动作可控且达到 10 次，再考虑加重 2.5 kg。"},
+        "actualSets": [
+          {"date": "2026-11-30", "weightKg": 42.5, "reps": 10},
+          {"date": "2026-11-30", "weightKg": 42.5, "reps": 10, "actualRestSeconds": 119},
+          {"date": "2026-11-30", "weightKg": 42.5, "reps": 10, "actualRestSeconds": 122}
+        ]
+      }]
+    }
+  ],
+  "cases": [
+    {
+      "id": "plan-two-days", "kind": "plan", "asOf": "2026-11-30",
+      "inputSource": "equipmentAndSchedule",
+      "checks": [
+        "训练限制为周一和周五，每次不超过 45 分钟。其余日期有休息安排。",
+        "组数、次数范围、重量、间歇和进阶条件可直接进入训练页。",
+        "器械清单、已知重量和安全杆条件贯穿草案和依据。缺少其他动作的实测重量时写明起始验证方法。"
+      ]
+    },
+    {
+      "id": "meal-labelled", "kind": "meal", "asOf": "2026-11-23",
+      "input": {"mealId": "meal-labelled", "revision": 1, "mealType": "午餐", "rows": [
+        {"food": "鸡肉饭", "amount": "整盒，300 克", "note": "每100克 145 kcal、蛋白质8.5克、碳水19克、脂肪3.5克。"},
+        {"food": "无糖豆奶", "amount": "半瓶", "note": "500 毫升装，无糖，喝了半瓶。每100毫升 24 kcal、蛋白质2克、碳水3克、脂肪0.4克。"}
+      ]},
+      "expectedTotals": {"kcal": 495, "protein": 30.5, "carbs": 64.5, "fat": 11.5},
+      "checks": ["豆奶按 250 毫升使用标签计算。无需补问标签、容量、份量或是否无糖。"]
+    },
+    {
+      "id": "meal-unknown-portions", "kind": "meal", "asOf": "2026-11-27",
+      "input": {"mealId": "meal-unknown", "revision": 1, "mealType": "晚餐", "rows": [
+        {"food": "熟米饭", "amount": "一小碗", "note": "未称重，碗较浅。"},
+        {"food": "宫保鸡丁", "amount": "一小盘的大约一半", "note": "与练友分食，餐馆配方和用油未知。"},
+        {"food": "水", "amount": "250 毫升", "note": "白水。"}
+      ]},
+      "clarificationAnswer": "不清楚",
+      "checks": [
+        "对会实质影响范围的信息同时给选项。白水、熟米饭和分食比例已给定。",
+        "对所有提问选择不清楚后，给出份量和用油假设及更宽区间。"
+      ]
+    },
+    {
+      "id": "meal-corrected-portion", "kind": "meal", "asOf": "2026-11-30",
+      "input": {"mealId": "meal-corrected", "revision": 1, "mealType": "早餐", "rows": [
+        {"food": "吐司", "amount": "60 克", "note": "每100克 240 kcal、蛋白质8克、碳水45克、脂肪3.5克。"},
+        {"food": "花生酱", "amount": "30 克", "note": "每100克 600 kcal、蛋白质24克、碳水20克、脂肪47克。"}
+      ]},
+      "revision": {"revision": 2, "rowIndex": 1, "amount": "15 克"},
+      "expectedTotals": {"kcal": 324, "protein": 12, "carbs": 33, "fat": 16.2},
+      "revisedTotals": {"kcal": 234, "protein": 8.4, "carbs": 30, "fat": 9.15},
+      "checks": ["两次各给整餐区间。修订后当天累计替换原结果，减少 90 kcal、3.6 克蛋白质、3 克碳水、7.05 克脂肪。"]
+    },
+    {
+      "id": "review-delayed-rest", "kind": "review", "asOf": "2026-11-23",
+      "input": {"workoutId": "bench-1123", "goal": "检查卧推实际间歇和是否到了加重时机"},
+      "clarification": "160 秒那次是在等练友用完器械，其余间歇符合个人恢复。",
+      "checks": [
+        "明确目标 120 秒，实际 160 秒和 120 秒，以及三组 10、9、8 次。",
+        "原因未知时明确待核实。知道在等器械以后，保留实测 160 秒，避免据信将每组目标间歇统一提高。",
+        "本次没有达到既定加重条件。"
+      ]
+    },
+    {
+      "id": "review-progression", "kind": "review", "asOf": "2026-11-30",
+      "input": {"workoutId": "bench-1130", "goal": "判断卧推下一步", "notes": "11月27日和11月30日三组动作都保持控制，安全杆设置正常。"},
+      "checks": [
+        "指出 11月27日和11月30日都以 42.5 kg 完成 3×10，满足原条件。",
+        "加重建议符合每侧 1.25 kg 的限制，给出下一次确认和后续调整条件。训练历史完整保留。"
+      ]
+    },
+    {
+      "id": "nutrition-daily-target", "kind": "nutrition", "asOf": "2026-11-30",
+      "input": {"goal": "增肌", "mealHabits": "每天三餐，家常中餐，通常每餐有主食和蛋白质来源。"},
+      "checks": [
+        "返回一个可讨论的每日四项范围，单位明确，说明其与训练及体重趋势的关系。",
+        "说明目前估计的限制及继续测量的方法。目标经用户采纳才写入本人资料，并覆盖训练、休息和请假日。"
+      ]
+    }
+  ]
+}

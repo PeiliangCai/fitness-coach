@@ -1,0 +1,86 @@
+apply plugin: 'com.android.application'
+
+def wechatAppId = providers.environmentVariable('FITNESS_WECHAT_APP_ID').orElse('').get()
+
+android {
+    namespace = "app.fitnesscoach.mobile"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "app.fitnesscoach.mobile"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+        resValue "string", "fitness_wechat_app_id", wechatAppId
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation 'com.tencent.mm.opensdk:wechat-sdk-android:6.8.40'
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+def verifyReleaseApiConfiguration = tasks.register('verifyReleaseApiConfiguration') {
+    def publicIndex = layout.projectDirectory.file('src/main/assets/public/index.html')
+    doLast {
+        def message = 'Copy a valid HTTPS API address into the Android web bundle by running npm run sync:android with VITE_API_BASE_URL set.'
+        def index = publicIndex.asFile
+        if (!index.isFile()) throw new GradleException(message)
+        def config = index.getText('UTF-8') =~ /(?s)<script\b(?=[^>]*\bid="fitness-api-configuration")(?=[^>]*\btype="application\/json")[^>]*>(.*?)<\/script>/
+        if (!config.find()) throw new GradleException(message)
+
+        URI endpoint
+        try {
+            def address = new groovy.json.JsonSlurper().parseText(config.group(1)).apiBaseUrl
+            endpoint = address instanceof String ? new URI(address) : null
+        } catch (Exception ignored) {
+            throw new GradleException(message)
+        }
+        if (!endpoint || endpoint.scheme != 'https' || !endpoint.host || endpoint.userInfo != null ||
+            endpoint.query != null || endpoint.fragment != null || endpoint.port == 0 || endpoint.port > 65535 ||
+            !endpoint.rawPath?.endsWith('/api/v1')) {
+            throw new GradleException(message)
+        }
+    }
+}
+
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    dependsOn verifyReleaseApiConfiguration
+}
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

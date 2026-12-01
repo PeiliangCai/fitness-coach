@@ -1,0 +1,36 @@
+name: iOS simulator build
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: HTTPS API address for simulator testing
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: src/frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - name: Build iOS app for Simulator
+        env:
+          VITE_API_BASE_URL: ${{ inputs.api_base_url }}
+        run: bash scripts/build-ios.sh simulator
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fitness-coach-ios-simulator
+          path: src/frontend/artifacts/fitness-coach-ios-simulator.zip
+          if-no-files-found: error
