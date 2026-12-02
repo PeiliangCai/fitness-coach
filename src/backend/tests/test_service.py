@@ -296,7 +296,7 @@ class ServiceTest(unittest.TestCase):
         merchant = rsa.generate_private_key(public_exponent=65_537, key_size=2048)
         platform = rsa.generate_private_key(public_exponent=65_537, key_size=2048)
         api_key = b"w" * 32
-        pay = WechatPay("wx0123456789abcdef", "1900000109", "AA", merchant, "PUB_KEY_ID_TEST", platform.public_key(),
+        pay = WechatPay("test-wechat-app-id", "1900000109", "AA", merchant, "PUB_KEY_ID_TEST", platform.public_key(),
                         api_key, "https://example.invalid/api/v1/wallet/wechat/notify", {"topup": WechatProduct("额度充值", 1000, 10_000_000)})
         self.app.state.wechat = pay
         other, _, _ = login(self.client, "+8619900000002")
