@@ -7,6 +7,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
+        for context in connectionOptions.urlContexts {
+            _ = WorkoutActivityRoutes.shared.open(context.url)
+        }
+
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = FitnessViewController()
         window?.makeKeyAndVisible()
@@ -15,7 +19,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
+        let remaining = URLContexts.filter { !WorkoutActivityRoutes.shared.open($0.url) }
+        SceneDelegateProxy.shared.scene(scene, openURLContexts: remaining)
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {

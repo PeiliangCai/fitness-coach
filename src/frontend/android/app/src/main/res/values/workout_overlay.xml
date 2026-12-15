@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workout_overlay_title">修身录训练小窗</string>
+    <string name="workout_overlay_running">修身录训练小窗运行中</string>
+    <string name="workout_overlay_phase_set">实练中 · 已练时长</string>
+    <string name="workout_overlay_phase_rest">组间休息</string>
+    <string name="workout_overlay_phase_ready">休息结束</string>
+    <string name="workout_overlay_ready_message">可以继续训练</string>
+    <string name="workout_overlay_set_number">第 %1$d 组</string>
+    <string name="workout_overlay_set_target">第 %1$d / %2$d 组</string>
+    <string name="workout_overlay_weight">%1$s kg</string>
+    <string name="workout_overlay_reps">%1$d 次</string>
+    <string name="workout_overlay_rep_range">%1$d–%2$d 次</string>
+    <string name="workout_overlay_open">回到训练</string>
+    <string name="workout_overlay_dismiss">收起</string>
+</resources>

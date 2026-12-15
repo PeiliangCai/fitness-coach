@@ -1,4 +1,6 @@
 import type { Exercise, PlanDay, PlanTemplate } from '../records/types'
+import { parseCoursePlan } from './coursePlan'
+import { validPlanRounds } from './planSchedule'
 
 function objectValue(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' ? value as Record<string, unknown> : undefined
@@ -23,12 +25,21 @@ export function parsePlanTemplate(value: unknown): PlanTemplate | undefined {
   const template = objectValue(value)
   if (!template || typeof template.name !== 'string' || !template.name.trim()
     || !Array.isArray(template.days) || !template.days.length) return undefined
+  const repeatCount = template.repeatCount
+  if (repeatCount !== undefined && !validPlanRounds(repeatCount)) return undefined
 
   const days: PlanDay[] = []
   for (const entry of template.days) {
     const day = objectValue(entry)
     if (!day || typeof day.title !== 'string' || !day.title.trim()
       || (day.type !== 'train' && day.type !== 'rest') || !Array.isArray(day.exercises)) return undefined
+
+    if ('course' in day) {
+      const course = parseCoursePlan(day.course)
+      if (!course || day.type !== 'train' || day.exercises.length) return undefined
+      days.push({ title: day.title, type: day.type, exercises: [], course })
+      continue
+    }
 
     const exercises: Exercise[] = []
     if (day.type === 'train') {
@@ -42,5 +53,5 @@ export function parsePlanTemplate(value: unknown): PlanTemplate | undefined {
     days.push({ title: day.title, type: day.type, exercises })
   }
 
-  return { name: template.name, days }
+  return { name: template.name, days, ...(repeatCount && repeatCount > 1 ? { repeatCount } : {}) }
 }

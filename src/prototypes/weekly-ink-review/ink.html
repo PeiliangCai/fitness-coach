@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f2eb">
+    <title>水墨微动预览</title>
+    <link rel="stylesheet" href="ink.css">
+    <script src="assets/ink-source-data.js" defer></script>
+    <script src="ink-render.js" defer></script>
+    <script src="ink-player.js" defer></script>
+  </head>
+  <body>
+    <main class="ink-page">
+      <a class="ink-back" href="index.html">返回验收入口</a>
+      <header class="ink-header">
+        <h1>水墨微动</h1>
+        <p>肩胸随呼吸起伏，碎发与墨叶轻动。</p>
+      </header>
+
+      <figure class="ink-viewer">
+        <div class="ink-frame">
+          <canvas id="ink-live" width="1536" height="668" role="img"
+            aria-label="水墨人物微动，肩胸呼吸起伏，发梢和墨叶随风移动" hidden></canvas>
+          <video id="ink-motion" src="ink-adopted.mp4" poster="assets/ink-adopted-poster.webp"
+            width="1536" height="668" controls loop muted playsinline preload="metadata"
+            aria-label="水墨微动，肩胸缓缓起伏，碎发和墨叶随风移动"></video>
+          <img id="ink-still" src="assets/ink-source.webp" width="1920" height="835"
+            alt="黑白水墨人物向前伸掌，身旁有烟墨和竹叶" hidden>
+        </div>
+        <figcaption class="ink-controls">
+          <div class="ink-mode" role="group" aria-label="画面模式" hidden>
+            <button type="button" id="ink-show-live" aria-pressed="false">可调微动</button>
+            <button type="button" id="ink-show-adopted" aria-pressed="false">采纳视频</button>
+            <button type="button" id="ink-show-enhanced" aria-pressed="false">增强视频</button>
+            <button type="button" id="ink-show-original" aria-pressed="false">原版视频</button>
+            <button type="button" id="ink-show-still" aria-pressed="false">原图</button>
+          </div>
+          <div class="ink-file">
+            <span>8 秒循环 · 无声</span>
+            <a id="ink-file" href="ink-adopted.mp4" target="_blank" rel="noopener">打开 MP4</a>
+          </div>
+        </figcaption>
+      </figure>
+      <section class="ink-adjustments" id="ink-adjustments" aria-label="调整动幅" hidden>
+        <div class="ink-sliders">
+          <div class="ink-slider">
+            <label for="ink-body-gain">人物动幅</label>
+            <output id="ink-body-gain-value" for="ink-body-gain" aria-hidden="true">150%</output>
+            <input type="range" id="ink-body-gain" min="0" max="220" step="5" value="150">
+          </div>
+          <div class="ink-slider">
+            <label for="ink-wind-gain">风叶动幅</label>
+            <output id="ink-wind-gain-value" for="ink-wind-gain" aria-hidden="true">200%</output>
+            <input type="range" id="ink-wind-gain" min="0" max="220" step="5" value="200">
+          </div>
+        </div>
+        <div class="ink-tuning-actions" role="group" aria-label="可调微动控制">
+          <button type="button" id="ink-toggle">暂停</button>
+          <button type="button" id="ink-reset-adopted">采纳动幅</button>
+          <button type="button" id="ink-reset-original">原版动幅</button>
+          <button type="button" id="ink-reset-enhanced">增强动幅</button>
+        </div>
+      </section>
+      <p class="ink-notice" id="ink-notice" role="status" hidden></p>
+    </main>
+  </body>
+</html>

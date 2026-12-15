@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "tsx --test \"tests/**/*.test.ts\"",
+    "test": "tsx --test \"tests/**/*.test.ts\" \"tests/**/*.test.mjs\"",
     "typecheck": "vue-tsc --noEmit",
     "sync": "npm run build && cap sync",
     "sync:android": "npm run build && cap sync android",

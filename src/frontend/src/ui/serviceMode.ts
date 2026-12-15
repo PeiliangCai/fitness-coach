@@ -1,9 +1,10 @@
 import { ref } from 'vue'
+import { client } from '../core/client'
 
 const currentLocalUser = ref<string>()
 
 function key(userId: string) {
-  return 'fitness-coach.local-service.' + userId
+  return client.storageKey('fitness-coach.local-service.' + userId)
 }
 
 export function markLocalService(userId: string) {

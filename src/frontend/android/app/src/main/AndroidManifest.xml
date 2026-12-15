@@ -4,6 +4,11 @@
 
     <queries>
         <package android:name="com.tencent.mm" />
+        <package android:name="com.kugou.android" />
+        <package android:name="com.tencent.qqmusic" />
+        <package android:name="com.netease.cloudmusic" />
+        <package android:name="cn.kuwo.player" />
+        <package android:name="com.apple.android.music" />
     </queries>
 
     <application
@@ -45,6 +50,33 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".restreminder.RestReminderReceiver" android:exported="false" />
+
+        <service
+            android:name=".restreminder.RestReminderService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse|mediaPlayback"
+            android:stopWithTask="true">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keep a user-started workout action or rest timer running until its deadline. Play its finite, dismissible alert when the app is in the background." />
+        </service>
+
+        <service
+            android:name=".trainingoverlay.WorkoutOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="true">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keep the user-enabled workout overlay visible across other apps during a user-started set or its following rest. It shows the current exercise and timer and can be dismissed from the overlay." />
+        </service>
+
+        <service
+            android:name=".running.RunService"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:stopWithTask="true" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -60,4 +92,15 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

@@ -28,6 +28,12 @@ CREATE TABLE IF NOT EXISTS sms_challenges (
 CREATE INDEX IF NOT EXISTS sms_phone_time ON sms_challenges(phone, created_at);
 CREATE INDEX IF NOT EXISTS sms_requester_time ON sms_challenges(requester, created_at);
 
+CREATE TABLE IF NOT EXISTS sms_challenge_flows (
+    challenge_id TEXT PRIMARY KEY REFERENCES sms_challenges(id) ON DELETE CASCADE,
+    intent TEXT NOT NULL CHECK (intent IN ('login', 'register')),
+    receipt_nonce TEXT
+);
+
 CREATE TABLE IF NOT EXISTS records (
     user_id TEXT NOT NULL REFERENCES accounts(id),
     kind TEXT NOT NULL,
@@ -44,6 +50,28 @@ CREATE TABLE IF NOT EXISTS sync_operations (
     result TEXT NOT NULL,
     PRIMARY KEY (user_id, operation_id)
 );
+
+CREATE TABLE IF NOT EXISTS account_activity_resets (
+    user_id TEXT PRIMARY KEY REFERENCES accounts(id),
+    generation INTEGER NOT NULL CHECK (generation > 0),
+    cutoff TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS activity_reset_runs (
+    id TEXT PRIMARY KEY,
+    report TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS feedback_reports (
+    number INTEGER PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES accounts(id),
+    report_id TEXT NOT NULL,
+    description TEXT NOT NULL,
+    context TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    UNIQUE (user_id, report_id)
+);
+CREATE INDEX IF NOT EXISTS feedback_reports_by_id ON feedback_reports(report_id);
 
 CREATE TABLE IF NOT EXISTS shares (
     code TEXT PRIMARY KEY,
@@ -84,6 +112,13 @@ CREATE TABLE IF NOT EXISTS ai_tasks (
 );
 CREATE INDEX IF NOT EXISTS ai_task_holds ON ai_tasks(user_id, state);
 CREATE UNIQUE INDEX IF NOT EXISTS ai_meal_once ON ai_tasks(user_id, meal_target) WHERE meal_target IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS retired_activity_tasks (
+    user_id TEXT NOT NULL REFERENCES accounts(id),
+    task_id TEXT NOT NULL,
+    validated_output INTEGER NOT NULL CHECK (validated_output IN (0, 1)),
+    PRIMARY KEY (user_id, task_id)
+);
 
 CREATE TABLE IF NOT EXISTS purchases (
     platform TEXT NOT NULL,

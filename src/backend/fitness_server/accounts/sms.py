@@ -6,6 +6,19 @@ import secrets
 from ..api.errors import ApiError
 
 SMS_TTL = 300
+SMS_RESEND_SECONDS = 60
+
+
+class SmsDeliveryUnknown(ApiError):
+    def __init__(self):
+        super().__init__(
+            503, "SMS_DELIVERY_UNKNOWN",
+            f"暂时无法确认短信是否送达。请等待 {SMS_RESEND_SECONDS} 秒后重新获取验证码。", True,
+        )
+
+
+def verification_unavailable():
+    return ApiError(503, "SMS_VERIFICATION_UNAVAILABLE", "暂时无法核验验证码。请稍后重试，验证码失效后可重新获取。", True)
 
 
 class LocalSms:
@@ -45,37 +58,55 @@ class AliyunSms:
         from alibabacloud_dypnsapi20170525.models import SendSmsVerifyCodeRequest
 
         try:
-            body = self.client.send_sms_verify_code_with_options(SendSmsVerifyCodeRequest(
+            response = self.client.send_sms_verify_code_with_options(SendSmsVerifyCodeRequest(
                 phone_number=phone[3:], country_code="86", out_id=request_id,
                 sign_name=self.sign, template_code=self.template, scheme_name=self.scheme,
                 template_param=self.template_parameters, code_length=6, code_type=1,
                 valid_time=SMS_TTL, duplicate_policy=1, return_verify_code=False, auto_retry=0,
-            ), self.runtime).body
+            ), self.runtime)
+            body = response.body
         except Exception as error:
-            raise ApiError(503, "SMS_PROVIDER_UNAVAILABLE", "短信服务暂时不可用，请稍后重试。", True) from error
-        if body.code != "OK" or body.success is not True:
-            raise ApiError(503, "SMS_SEND_FAILED", "短信服务未接受发送请求，请稍后重试。", True)
+            raise SmsDeliveryUnknown() from error
+        if getattr(response, "status_code", None) != 200:
+            raise SmsDeliveryUnknown()
+        code = getattr(body, "code", None)
+        success = getattr(body, "success", None)
+        if success is False or (isinstance(code, str) and code != "OK"):
+            raise ApiError(503, "SMS_SEND_FAILED", f"短信服务未接受发送请求。请等待 {SMS_RESEND_SECONDS} 秒后重新获取。", True)
+        if code != "OK" or success is not True:
+            raise SmsDeliveryUnknown()
         return None
 
     def verify(self, phone: str, request_id: str, code: str, code_digest: str | None):
         from alibabacloud_dypnsapi20170525.models import CheckSmsVerifyCodeRequest
 
         try:
-            body = self.client.check_sms_verify_code_with_options(CheckSmsVerifyCodeRequest(
+            response = self.client.check_sms_verify_code_with_options(CheckSmsVerifyCodeRequest(
                 phone_number=phone[3:], country_code="86", out_id=request_id,
                 verify_code=code, scheme_name=self.scheme,
-            ), self.runtime).body
+            ), self.runtime)
+            body = response.body
         except Exception as error:
-            raise ApiError(503, "SMS_PROVIDER_UNAVAILABLE", "短信核验暂时不可用，请稍后重试。", True) from error
-        return bool(body.code == "OK" and body.success is True and body.model and body.model.verify_result == "PASS")
+            raise verification_unavailable() from error
+        if (getattr(response, "status_code", None) != 200
+                or getattr(body, "code", None) != "OK" or getattr(body, "success", None) is not True):
+            raise verification_unavailable()
+        model = getattr(body, "model", None)
+        result = getattr(model, "verify_result", None)
+        if not isinstance(result, str):
+            raise verification_unavailable()
+        return result == "PASS" and getattr(model, "out_id", None) in (None, "", request_id)
+
+
+def aliyun_sms_credentials():
+    values = tuple(os.getenv(name) for name in (
+        "ALIBABA_CLOUD_ACCESS_KEY_ID", "ALIBABA_CLOUD_ACCESS_KEY_SECRET", "FITNESS_SMS_SIGN", "FITNESS_SMS_TEMPLATE",
+    ))
+    return values if all(values) else None
 
 
 def sms_provider(local: bool):
     if local:
         return LocalSms()
-    values = [os.getenv(name) for name in (
-        "ALIBABA_CLOUD_ACCESS_KEY_ID", "ALIBABA_CLOUD_ACCESS_KEY_SECRET", "FITNESS_SMS_SIGN", "FITNESS_SMS_TEMPLATE",
-    )]
-    if all(values):
-        return AliyunSms(*values)
-    return None
+    credentials = aliyun_sms_credentials()
+    return AliyunSms(*credentials) if credentials else None

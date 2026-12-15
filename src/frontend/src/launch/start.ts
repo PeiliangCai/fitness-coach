@@ -1,13 +1,16 @@
-import { Capacitor, registerPlugin, SystemBars, SystemBarType, SystemBarsStyle } from '@capacitor/core'
-import { drawLaunchMark, launchMarkSize } from './relief'
+import { Capacitor, registerPlugin } from '@capacitor/core'
+import './motion.css'
 
-const motionMs = 780
-const durationMs = 940
-const fadeFromMs = 835
-const nativeLaunch = registerPlugin<{ presentWebFrame(): Promise<{ animate: boolean }> }>('BrandLaunch')
+const handoffBudgetMs = 1_800
+const transitionWatchdogMs = 950
+export const brandLaunchFinishedEvent = 'fitness:brand-launch-finished'
+export const pageThemeReadyEvent = 'fitness:page-theme-ready'
+const nativeLaunch = registerPlugin<{
+  presentWebFrame(): Promise<{ animate: boolean }>
+  applyPageTheme(): Promise<void>
+}>('BrandLaunch')
 
 async function presentWebFrame(waitForPaint = false): Promise<boolean> {
-  if (!Capacitor.isPluginAvailable('BrandLaunch')) return true
   if (waitForPaint && Capacitor.getPlatform() === 'ios') {
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
@@ -20,10 +23,14 @@ async function presentWebFrame(waitForPaint = false): Promise<boolean> {
   }
 }
 
-function restoreNavigationStyle() {
-  if (Capacitor.getPlatform() === 'android') {
-    void SystemBars.setStyle({ bar: SystemBarType.NavigationBar, style: SystemBarsStyle.Light }).catch(() => {})
+async function showPageTheme(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  try {
+    if (Capacitor.isPluginAvailable('BrandLaunch')) await nativeLaunch.applyPageTheme()
+  } catch {
+    // The web page can supply its system bar styles if the native launch bridge is unavailable.
   }
+  window.dispatchEvent(new Event(pageThemeReadyEvent))
 }
 
 export function startBrandLaunch(): void {
@@ -31,41 +38,26 @@ export function startBrandLaunch(): void {
   if (!surface) return
 
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
-  if (!Capacitor.isNativePlatform() || preference.matches || document.hidden) {
-    surface.remove()
-    void presentWebFrame()
-    restoreNavigationStyle()
-    return
-  }
-
-  const canvas = document.createElement('canvas')
-  const density = Math.min(window.devicePixelRatio || 1, 2.5)
-  canvas.width = canvas.height = Math.ceil(launchMarkSize * density)
-  const context = canvas.getContext('2d')
-  if (!context) {
-    surface.remove()
-    void presentWebFrame()
-    restoreNavigationStyle()
-    return
-  }
-
-  let frame = 0
-  let watchdog = 0
+  let watchdog: number | undefined
   let finished = false
 
   function finish() {
     if (finished) return
     finished = true
-    cancelAnimationFrame(frame)
     window.clearTimeout(watchdog)
     document.removeEventListener('pointerdown', finish, true)
     document.removeEventListener('keydown', onKey, true)
     document.removeEventListener('visibilitychange', onVisibility)
     preference.removeEventListener('change', onPreference)
     window.removeEventListener('pagehide', finish)
-    canvas.removeEventListener('contextlost', finish)
+    surface?.removeEventListener('animationend', onAnimationEnd)
     surface?.remove()
-    restoreNavigationStyle()
+    window.dispatchEvent(new Event(brandLaunchFinishedEvent))
+    void showPageTheme()
+  }
+
+  function onAnimationEnd(event: AnimationEvent) {
+    if (event.target === surface) finish()
   }
 
   function onKey(event: KeyboardEvent) {
@@ -80,51 +72,37 @@ export function startBrandLaunch(): void {
     if (event.matches) finish()
   }
 
+  const native = Capacitor.isNativePlatform()
+  const nativeHandoff = native && Capacitor.isPluginAvailable('BrandLaunch')
+  if ((native && !nativeHandoff) || preference.matches || document.hidden) {
+    finish()
+    if (nativeHandoff) void presentWebFrame(!document.hidden)
+    return
+  }
+
   document.addEventListener('pointerdown', finish, true)
   document.addEventListener('keydown', onKey, true)
   document.addEventListener('visibilitychange', onVisibility)
   preference.addEventListener('change', onPreference)
   window.addEventListener('pagehide', finish, { once: true })
-  canvas.addEventListener('contextlost', finish, { once: true })
+  surface.addEventListener('animationend', onAnimationEnd)
 
-  // Prepare the first canvas frame before releasing the matching native surface.
-  try {
-    drawLaunchMark(context, 0)
-    surface.replaceChildren(canvas)
-  } catch {
-    finish()
-    void presentWebFrame()
-    return
-  }
-
-  watchdog = window.setTimeout(finish, 850)
-  void presentWebFrame(true).then((animate) => {
+  const startMotion = (animate: boolean) => {
     if (finished) return
-    if (!animate) {
+    if (!animate || document.hidden || preference.matches) {
       finish()
       return
     }
-
     window.clearTimeout(watchdog)
-    watchdog = window.setTimeout(finish, 1_080)
+    watchdog = window.setTimeout(finish, transitionWatchdogMs)
     surface.dataset.moving = ''
-    let started: number | undefined
-    const next = (now: number) => {
-      started ??= now
-      const elapsed = now - started
-      if (elapsed >= durationMs) {
-        finish()
-        return
-      }
-      try {
-        drawLaunchMark(context, Math.min(1, elapsed / motionMs))
-        if (elapsed > fadeFromMs) surface.style.opacity = String((durationMs - elapsed) / (durationMs - fadeFromMs))
-      } catch {
-        finish()
-        return
-      }
-      frame = requestAnimationFrame(next)
-    }
-    frame = requestAnimationFrame(next)
-  })
+  }
+
+  if (nativeHandoff) {
+    watchdog = window.setTimeout(finish, handoffBudgetMs)
+    void presentWebFrame(true).then(startMotion)
+  } else {
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+    startMotion(navigation?.type !== 'back_forward')
+  }
 }

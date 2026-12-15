@@ -3,15 +3,19 @@ import UIKit
 
 class FitnessViewController: CAPBridgeViewController {
     private static var openedInProcess = false
+    private static let ink = UIColor(red: 33.0 / 255, green: 30.0 / 255, blue: 27.0 / 255, alpha: 1)
+    private static let paper = UIColor(red: 247.0 / 255, green: 244.0 / 255, blue: 237.0 / 255, alpha: 1)
     private var launchCover: UIView?
+    private var coldLaunch = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
         guard !Self.openedInProcess else { return }
         Self.openedInProcess = true
+        coldLaunch = true
 
         let cover = UIView()
-        cover.backgroundColor = UIColor(red: 11.0 / 255, green: 32.0 / 255, blue: 24.0 / 255, alpha: 1)
+        cover.backgroundColor = Self.ink
         cover.isUserInteractionEnabled = false
         cover.accessibilityElementsHidden = true
         cover.translatesAutoresizingMaskIntoConstraints = false
@@ -32,22 +36,43 @@ class FitnessViewController: CAPBridgeViewController {
         ])
         launchCover = cover
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            _ = self?.presentBrandFrame()
+            self?.removeLaunchCover()
         }
     }
 
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(FitnessPurchasesPlugin())
-        bridge?.registerPluginInstance(BrandLaunchPlugin { [weak self] in
-            self?.presentBrandFrame() ?? false
-        })
+        bridge?.registerPluginInstance(FitnessPlanClipboardPlugin())
+        bridge?.registerPluginInstance(FitnessPlanScreenshotPlugin())
+        bridge?.registerPluginInstance(FitnessWorkoutOverlayPlugin())
+        bridge?.registerPluginInstance(FitnessRunPlugin())
+        bridge?.registerPluginInstance(BrandLaunchPlugin(
+            reveal: { [weak self] in self?.presentBrandFrame() ?? false },
+            pageTheme: { [weak self] in
+                guard let self else { return }
+                self.applyPageTheme()
+            }
+        ))
     }
 
     private func presentBrandFrame() -> Bool {
-        let animate = launchCover != nil && !UIAccessibility.isReduceMotionEnabled
+        let animate = coldLaunch && !UIAccessibility.isReduceMotionEnabled
+        coldLaunch = false
+        removeLaunchCover()
+        return animate
+    }
+
+    private func removeLaunchCover() {
         launchCover?.removeFromSuperview()
         launchCover = nil
-        return animate
+    }
+
+    private func applyPageTheme() {
+        let background = UIColor { traits in
+            traits.userInterfaceStyle == .dark ? FitnessViewController.ink : FitnessViewController.paper
+        }
+        webView?.backgroundColor = background
+        webView?.scrollView.backgroundColor = background
     }
 }
 
@@ -55,17 +80,29 @@ class FitnessViewController: CAPBridgeViewController {
 final class BrandLaunchPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "BrandLaunchPlugin"
     let jsName = "BrandLaunch"
-    let pluginMethods = [CAPPluginMethod(name: "presentWebFrame", returnType: CAPPluginReturnPromise)]
+    let pluginMethods = [
+        CAPPluginMethod(name: "presentWebFrame", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "applyPageTheme", returnType: CAPPluginReturnPromise),
+    ]
     private let reveal: () -> Bool
+    private let pageTheme: () -> Void
 
-    init(reveal: @escaping () -> Bool) {
+    init(reveal: @escaping () -> Bool, pageTheme: @escaping () -> Void) {
         self.reveal = reveal
+        self.pageTheme = pageTheme
         super.init()
     }
 
     @objc func presentWebFrame(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             call.resolve(["animate": self.reveal()])
+        }
+    }
+
+    @objc func applyPageTheme(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.pageTheme()
+            call.resolve()
         }
     }
 }

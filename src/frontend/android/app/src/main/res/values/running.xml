@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="run_notification_channel">跑步记录</string>
+    <string name="run_notification_title">正在记录跑步</string>
+    <string name="run_notification_text">点按返回跑步页面。</string>
+</resources>

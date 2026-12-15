@@ -1,7 +1,9 @@
 package app.fitnesscoach.mobile.launch;
 
+import android.content.res.Configuration;
 import android.webkit.WebView;
 import app.fitnesscoach.mobile.MainActivity;
+import app.fitnesscoach.mobile.R;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -10,6 +12,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "BrandLaunch")
 public final class BrandLaunchPlugin extends Plugin {
+    private boolean pageVisible;
+
     @PluginMethod
     public void presentWebFrame(PluginCall call) {
         MainActivity activity = (MainActivity) getActivity();
@@ -21,5 +25,26 @@ public final class BrandLaunchPlugin extends Plugin {
                 call.resolve(result);
             }
         }));
+    }
+
+    @PluginMethod
+    public void applyPageTheme(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            pageVisible = true;
+            setPageBackground();
+            call.resolve();
+        });
+    }
+
+    @Override
+    protected void handleOnConfigurationChanged(Configuration newConfig) {
+        super.handleOnConfigurationChanged(newConfig);
+        if (pageVisible) setPageBackground();
+    }
+
+    private void setPageBackground() {
+        // SystemBars uses the window theme on webviews that need native insets.
+        getActivity().getTheme().applyStyle(R.style.PageWindow, true);
+        getBridge().getWebView().setBackgroundColor(getContext().getColor(R.color.brand_page_background));
     }
 }

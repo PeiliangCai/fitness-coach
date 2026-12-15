@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { build } from 'vite';
+import { build, resolveConfig } from 'vite';
 import { apiConfigurationElementId, configuredApiBaseUrl } from '../src/core/api-configuration';
 
 test('构建地址统一为 API v1，保留本机调试用途并拒绝异常地址', () => {
@@ -29,4 +30,28 @@ test('Vite 将实际客户端读取的 API 地址嵌入构建页面', async () =
     if (previous === undefined) delete process.env.VITE_API_BASE_URL;
     else process.env.VITE_API_BASE_URL = previous;
   }
+});
+
+test('无原生更新器的反馈页号默认 38，并可随构建覆盖', async () => {
+  const previous = process.env.VITE_FEEDBACK_PAGE_VERSION;
+  const pageVersionKey = 'import.meta.env.VITE_FEEDBACK_PAGE_VERSION';
+  try {
+    delete process.env.VITE_FEEDBACK_PAGE_VERSION;
+    const standard = await resolveConfig({}, 'build', 'production');
+    assert.equal(standard.define?.[pageVersionKey], JSON.stringify('38'));
+
+    process.env.VITE_FEEDBACK_PAGE_VERSION = '39';
+    const override = await resolveConfig({}, 'build', 'production');
+    assert.equal(override.define?.[pageVersionKey], JSON.stringify('39'));
+  } finally {
+    if (previous === undefined) delete process.env.VITE_FEEDBACK_PAGE_VERSION;
+    else process.env.VITE_FEEDBACK_PAGE_VERSION = previous;
+  }
+});
+
+test('Android 日常版 1.17 的构建号为 18，内置页面 38', () => {
+  const gradle = readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
+  assert.match(gradle, /^\s*versionCode 18\s*$/m);
+  assert.match(gradle, /^\s*versionName "1\.17"\s*$/m);
+  assert.match(gradle, /buildConfigField 'int', 'BUILTIN_WEB_VERSION', '38'/);
 });

@@ -2,18 +2,27 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { Network } from '@capacitor/network';
+import type { ConnectionStatus } from '@capacitor/network';
 import { reactive, shallowReadonly } from 'vue';
+import { legacyTrainingPreferences, mirrorTrainingPreferences } from '../features/training/trainingPreferences';
+import type { TrainingPreference, TrainingPreferences } from '../features/training/trainingPreferences';
+import type { WorkoutPreparation } from '../features/training/workout';
 import { nativePurchasesAvailable, PurchaseService } from '../platform/purchases';
 import { nativeWechatAvailable, WechatPayments } from '../platform/wechat-payments';
 import type { WechatResult } from '../platform/wechat-payments';
-import { AccountStore, emptyView, SessionChanged } from '../storage/account-store';
-import type { AccountView } from '../storage/account-store';
+import { AccountStore, emptyView, RecordChanged, SessionChanged } from '../storage/account-store';
+import type { AccountView, MealTask } from '../storage/account-store';
+import { FeedbackStore } from '../storage/feedback-store';
+import { resetTrainingMealCache } from '../storage/training-meal-cache';
+import { aiFailure, aiFailureText } from './aiFeedback';
 import { ApiError, FitnessApi, invalidResponse } from './api';
 import type { RequestSession } from './api';
+import type { FeedbackReport } from './feedback';
 import { newId } from './ids';
 import { notifications } from './notifications';
+import { TrainingMealReset } from './training-meal-reset';
 import type {
-  AiKind, AiResult, AiTier, CoachMode, MealEstimate, MealInput, MealRanges, PlanTemplate, PurchaseOutcome, PurchaseProduct, RecordChange,
+  AiKind, AiResult, AiTier, AuthIntent, CoachMode, MealConfirmation, MealDetailAnswer, MealEstimate, MealInput, MealRanges, PlanTemplate, PurchaseOutcome, PurchaseProduct, RecordChange,
   RecordEnvelope, RecordKind, Session, SmsChallenge, Wallet,
 } from './types';
 
@@ -21,11 +30,16 @@ export { newId } from './ids';
 
 interface ClientState extends AccountView {
   session: Session | null;
+  trainingPreferences: TrainingPreferences;
   wallet: Wallet | null;
   ready: boolean;
   online: boolean;
+  serviceStatus: 'checking' | 'available' | 'unavailable';
+  checkingConnection: boolean;
   coachMode: CoachMode | null;
+  synced: boolean;
   syncing: boolean;
+  writing: boolean;
   syncError: string | null;
   purchaseAvailable: boolean;
   purchasePlatform: 'ios' | 'android' | null;
@@ -35,6 +49,8 @@ interface ClientState extends AccountView {
 
 interface SessionScope extends RequestSession {
   controller: AbortController;
+  resetSupported?: boolean;
+  runSync?: boolean;
 }
 
 interface ClientOptions {
@@ -43,6 +59,13 @@ interface ClientOptions {
   background?: boolean;
   online?: () => boolean;
   native?: boolean;
+}
+
+interface MealSaveContext {
+  expectedRevision?: number;
+  userId?: string;
+  draftId?: string;
+  resetGeneration?: number;
 }
 
 function message(error: unknown): string {
@@ -61,6 +84,10 @@ function consentRequired(): ApiError {
   return new ApiError('AI_CONSENT_REQUIRED', '请先在「我的」开启云端 AI 授权，并同步授权状态。', 403);
 }
 
+function offlineError(): ApiError {
+  return new ApiError('OFFLINE', '此操作需要联网，请连接网络后重试。', 0, true);
+}
+
 function decodeMealEstimate(output: MealEstimate): MealEstimate {
   const nutrients: Array<keyof MealRanges> = ['kcal', 'protein', 'carbs', 'fat'];
   const validRanges = nutrients.every((key) => {
@@ -77,15 +104,21 @@ function decodeMealEstimate(output: MealEstimate): MealEstimate {
 
 export function createClient(options: ClientOptions = {}) {
   const api = options.api ?? new FitnessApi();
-  const store = options.store ?? new AccountStore();
+  const store = options.store ?? AccountStore.forEndpoint(api.endpoint);
+  const feedback = new FeedbackStore(store.storageKey('fitness-coach-feedback-v1'));
   const purchases = nativePurchasesAvailable ? new PurchaseService(api) : undefined;
   const wechat = nativeWechatAvailable ? new WechatPayments(api, store) : undefined;
   const purchasePlatform = purchases ? 'ios' : wechat ? 'android' : null;
   const background = options.background ?? typeof window !== 'undefined';
   const native = options.native ?? Capacitor.isNativePlatform();
   const online = options.online ?? (() => typeof navigator === 'undefined' || navigator.onLine !== false);
+  const hasNativeLifecycle = native && Capacitor.isNativePlatform();
+  const serviceConfigured = !native || /^https?:\/\//i.test(api.endpoint);
   const state = reactive<ClientState>({
-    ...emptyView(), session: null, wallet: null, ready: false, online: online(), coachMode: null, syncing: false, syncError: null,
+    ...emptyView(), session: null, wallet: null, ready: false, online: online(),
+    serviceStatus: serviceConfigured ? 'checking' : 'unavailable', checkingConnection: false, coachMode: null,
+    synced: false, syncing: false, writing: false, syncError: null,
+    trainingPreferences: {},
     purchaseAvailable: purchasePlatform !== null, purchasePlatform, purchaseOutcome: null, purchaseError: null,
   });
 
@@ -98,28 +131,53 @@ export function createClient(options: ClientOptions = {}) {
   let repeatSync = false;
   let retryAfter = 2_000;
   let retryAt = 0;
+  let rateLimitedUntil = 0;
+  let network: ConnectionStatus | undefined = native ? undefined : { connected: state.online, connectionType: 'unknown' };
+  let networkReading = 0;
+  let serviceCheck: { controller: AbortController; request: Promise<void> } | undefined;
+  let serviceWake: ReturnType<typeof setTimeout> | undefined;
+  let serviceDelay = 2_000;
+  let serviceRetryAt = 0;
+  let serviceChecked = false;
   let channel: BroadcastChannel | undefined;
   let disposed = false;
   let suspended = false;
   let walletRequest = 0;
   let buying = false;
+  let localWrites = 0;
   let wechatChecks = 0;
   let checkingPurchases: { scope: SessionScope; request: Promise<void> } | undefined;
-  let checkingCoachMode: Promise<void> | undefined;
-  let coachModeChecked = false;
+  let feedbackEnabled = false;
   const lifecycleListeners: PluginListenerHandle[] = [];
-  const stopObservingReachability = native ? api.observeReachability((reachable) => {
-    if (disposed) return;
-    state.online = reachable;
-    if (!reachable) {
+  const stopObservingReachability = api.observeReachability((reachable) => {
+    if (disposed || !canContactApi()) return;
+    const previouslyAvailable = state.serviceStatus === 'available';
+    state.serviceStatus = reachable ? 'available' : 'unavailable';
+    if (reachable) {
+      state.online = true;
+      cancelServiceWake();
+      serviceDelay = 2_000;
+      serviceRetryAt = 0;
+      if (!previouslyAvailable) wakeSync();
+    } else {
       state.coachMode = null;
-      coachModeChecked = false;
+      serviceChecked = false;
+      cancelWake();
+      scheduleServiceCheck();
     }
-  }) : undefined;
+  });
+
+  function foreground(): boolean {
+    return !disposed && !suspended && (typeof document === 'undefined' || document.visibilityState !== 'hidden');
+  }
 
   function canContactApi(): boolean {
-    // Android's connectivity status can lack INTERNET validation on a working local network.
-    return native || state.online;
+    // On Android, a Wi-Fi network can reach the configured API without passing Internet validation.
+    return network === undefined || network.connected || (native && network.connectionType !== 'none');
+  }
+
+  function serviceAvailable(): boolean {
+    return state.serviceStatus === 'available';
   }
 
   function cancelWake(): void {
@@ -129,7 +187,7 @@ export function createClient(options: ClientOptions = {}) {
   }
 
   function schedule(delay = 250): void {
-    if (!background || disposed || suspended || !canContactApi() || !active) return;
+    if (!background || !foreground() || !canContactApi() || state.serviceStatus !== 'available' || !active) return;
     const now = Date.now();
     const at = Math.max(now + delay, retryAt);
     if (scheduled !== undefined && scheduledAt >= retryAt && scheduledAt <= at) return;
@@ -148,34 +206,63 @@ export function createClient(options: ClientOptions = {}) {
   async function publish(scope: SessionScope): Promise<void> {
     if (!current(scope)) return;
     const view = await store.view(scope.session);
-    if (current(scope)) Object.assign(state, view);
+    if (!current(scope) || view.resetGeneration < state.resetGeneration) return;
+    const changed = view.resetGeneration > state.resetGeneration;
+    prepareLocalCache(scope, view);
+    Object.assign(state, view);
+    if (changed) channel?.postMessage(scope.session.userId);
+  }
+
+  function prepareLocalCache(scope: SessionScope, view: AccountView): void {
+    resetTrainingMealCache(scope.session.userId, view.resetGeneration, (key) => store.storageKey(key));
+  }
+
+  async function localWrite<T>(write: () => Promise<T>): Promise<T> {
+    localWrites += 1;
+    state.writing = true;
+    try {
+      return await write();
+    } finally {
+      localWrites -= 1;
+      state.writing = localWrites > 0;
+    }
   }
 
   async function installSession(session: Session | undefined): Promise<void> {
     active?.controller.abort();
+    active = undefined;
+    api.invalidateReachability();
+    cancelServiceCheck();
     cancelWake();
     retryAfter = 2_000;
     retryAt = 0;
+    rateLimitedUntil = 0;
     repeatSync = false;
     wechatChecks = 0;
     walletRequest += 1;
     Object.assign(state, emptyView(), {
-      session: null, wallet: null, syncing: false, syncError: null, purchaseError: null, purchaseOutcome: null,
+      session: null, trainingPreferences: {}, wallet: null, synced: false, syncing: false, syncError: null,
+      purchaseError: null, purchaseOutcome: null,
     });
 
     if (!session) {
-      active = undefined;
       if (background) await notifications.bindAccount(null);
       return;
     }
 
     const controller = new AbortController();
-    const scope = { session, controller, signal: controller.signal };
+    const scope: SessionScope = { session, controller, signal: controller.signal };
     active = scope;
-    const view = await store.view(session);
+    const [view, saved] = await Promise.all([store.view(session), store.trainingPreferences(session)]);
     if (!current(scope)) return;
-    Object.assign(state, view, { session });
-    if (background) await notifications.bindAccount(session.userId);
+    const owner = store.storageKey(session.userId);
+    const preferences = { ...legacyTrainingPreferences(owner), ...saved };
+    prepareLocalCache(scope, view);
+    Object.assign(state, view, { session, trainingPreferences: preferences });
+    if (background) await notifications.bindAccount({
+      owner, preferences,
+      save: (setting, enabled, fromIntro) => setTrainingPreference(session.userId, setting, enabled, fromIntro),
+    });
   }
 
   async function restoreSession(): Promise<void> {
@@ -185,56 +272,125 @@ export function createClient(options: ClientOptions = {}) {
   }
 
   async function updateSession(session: Session | undefined, revoke: boolean, expected: Session | undefined): Promise<void> {
-    if (!(await store.setSession(expected, session, revoke))) {
-      await restoreSession();
-      throw new SessionChanged();
-    }
-    channel?.postMessage('session');
-    await installSession(session);
+    await localWrite(async () => {
+      if (!(await store.setSession(expected, session, revoke))) {
+        await restoreSession();
+        throw new SessionChanged();
+      }
+      channel?.postMessage('session');
+      await installSession(session);
+    });
   }
 
   async function expire(scope: SessionScope): Promise<void> {
     if (!current(scope)) return;
     try {
       await updateSession(undefined, false, scope.session);
+      wake();
     } catch (error) {
       if (!(error instanceof SessionChanged)) throw error;
     }
   }
 
-  function refreshCoachMode(): void {
-    if (!background || !active || checkingCoachMode) return;
-    checkingCoachMode = api.getCoachMode().then((mode) => {
-      if (disposed || !state.online) return;
-      state.coachMode = mode;
-      coachModeChecked = true;
-    }).catch(() => {
-      if (!disposed) state.coachMode = null;
-      coachModeChecked = false;
-    }).finally(() => { checkingCoachMode = undefined; });
+  function cancelServiceWake(): void {
+    if (serviceWake !== undefined) clearTimeout(serviceWake);
+    serviceWake = undefined;
+  }
+
+  function cancelServiceCheck(): void {
+    cancelServiceWake();
+    serviceCheck?.controller.abort();
+    state.checkingConnection = false;
+  }
+
+  function scheduleServiceCheck(): void {
+    if (!background || !serviceConfigured || !foreground() || !canContactApi() ||
+        state.serviceStatus === 'available' || serviceCheck || serviceWake !== undefined) return;
+    const delay = Math.min(60_000, serviceDelay * (1 + Math.random() * .2));
+    serviceWake = setTimeout(() => {
+      cancelServiceWake();
+      void checkService();
+    }, Math.max(delay, serviceRetryAt - Date.now()));
+    serviceDelay = Math.min(60_000, serviceDelay * 2);
+  }
+
+  function checkService(): Promise<void> {
+    if (serviceCheck) return serviceCheck.request;
+    if (!serviceConfigured || !foreground() || !canContactApi()) return Promise.resolve();
+    if (Date.now() < serviceRetryAt) {
+      scheduleServiceCheck();
+      return Promise.resolve();
+    }
+    cancelServiceWake();
+    const controller = new AbortController();
+    state.checkingConnection = true;
+    const request = api.getCoachMode(controller.signal).then((mode) => {
+      if (!controller.signal.aborted && state.serviceStatus === 'available') {
+        state.coachMode = mode;
+        serviceChecked = true;
+      }
+    }).catch((error) => {
+      if (controller.signal.aborted || state.serviceStatus === 'available') return;
+      if (error instanceof ApiError && error.retryAfterMs) serviceRetryAt = Date.now() + error.retryAfterMs;
+    }).finally(() => {
+      serviceCheck = undefined;
+      state.checkingConnection = false;
+      if (controller.signal.aborted) wake();
+      else if (state.serviceStatus === 'unavailable') scheduleServiceCheck();
+    });
+    serviceCheck = { controller, request };
+    return request;
+  }
+
+  function wakeSync(): void {
+    if (!background || !foreground() || !canContactApi() || state.serviceStatus !== 'available') return;
+    void drainRevocations();
+    if (active && running?.scope !== active) schedule(0);
   }
 
   function wake(): void {
-    if (disposed || suspended || !canContactApi()) return;
-    refreshCoachMode();
-    if (background) void drainRevocations();
-    if (running?.scope === active && active) repeatSync = true;
-    else schedule(0);
-  }
-
-  function setOnline(connected: boolean): void {
-    state.online = connected;
-    if (!connected) {
-      state.coachMode = null;
-      coachModeChecked = false;
-      cancelWake();
+    if (!background || !foreground() || !canContactApi()) return;
+    if (state.serviceStatus === 'checking') void checkService();
+    else if (state.serviceStatus === 'unavailable') scheduleServiceCheck();
+    else {
+      if (active && !serviceChecked) void checkService();
+      if (active && running?.scope === active) repeatSync = true;
+      wakeSync();
     }
-    else wake();
   }
 
-  const onOnline = () => setOnline(true);
-  const onOffline = () => setOnline(false);
-  const onVisibility = () => { if (document.visibilityState === 'visible') wake(); };
+  function setNetwork(status: ConnectionStatus): void {
+    if (disposed || (network?.connected === status.connected && network.connectionType === status.connectionType)) return;
+    const wasConnected = canContactApi();
+    network = status;
+    api.invalidateReachability();
+    cancelWake();
+    cancelServiceCheck();
+    state.online = canContactApi();
+    state.serviceStatus = serviceConfigured ? 'checking' : 'unavailable';
+    state.coachMode = null;
+    serviceChecked = false;
+    serviceDelay = 2_000;
+    if (state.online && !wasConnected) retryAt = rateLimitedUntil;
+    if (state.online && active && running?.scope === active) repeatSync = true;
+    wake();
+  }
+
+  const onOnline = () => setNetwork({ connected: true, connectionType: 'unknown' });
+  const onOffline = () => setNetwork({ connected: false, connectionType: 'unknown' });
+  function refreshWebNetwork(): void {
+    if (!native) setNetwork({ connected: online(), connectionType: 'unknown' });
+  }
+
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      refreshWebNetwork();
+      wake();
+    } else {
+      cancelWake();
+      cancelServiceCheck();
+    }
+  };
 
   function handleBroadcast(event: MessageEvent): void {
     if (event.data === 'session' || event.data === active?.session.userId) {
@@ -259,14 +415,15 @@ export function createClient(options: ClientOptions = {}) {
           }
           document.addEventListener('visibilitychange', onVisibility);
           if (typeof BroadcastChannel !== 'undefined') {
-            channel = new BroadcastChannel('fitness-coach-account-v1');
+            channel = new BroadcastChannel(store.storageKey('fitness-coach-account-v1'));
             channel.addEventListener('message', handleBroadcast);
           }
         }
-        if (Capacitor.isNativePlatform()) {
-          void attachNativeLifecycle();
+        if (hasNativeLifecycle) void attachNativeLifecycle();
+        else {
+          refreshWebNetwork();
+          wake();
         }
-        wake();
       }
     })().catch((error) => {
       initialization = undefined;
@@ -276,16 +433,31 @@ export function createClient(options: ClientOptions = {}) {
     return initialization;
   }
 
+  async function refreshNetwork(): Promise<void> {
+    const reading = ++networkReading;
+    try {
+      const status = await Network.getStatus();
+      if (reading === networkReading) setNetwork(status);
+    } catch {
+      // Keep the last network hint if the native plugin could not read it.
+    }
+  }
+
   async function attachNativeLifecycle(): Promise<void> {
     const listeners = [
-      Network.addListener('networkStatusChange', wake),
+      Network.addListener('networkStatusChange', (status) => {
+        networkReading += 1;
+        setNetwork(status);
+      }),
       App.addListener('appStateChange', ({ isActive }) => {
         suspended = !isActive;
+        notifications.setForeground(isActive);
         if (isActive) {
           void notifications.refresh();
-          wake();
+          void refreshNetwork().then(wake);
         } else {
           cancelWake();
+          cancelServiceCheck();
         }
       }),
     ];
@@ -296,6 +468,7 @@ export function createClient(options: ClientOptions = {}) {
       wechatChecks = 3;
       wake();
     }));
+    void refreshNetwork().then(wake);
     const results = await Promise.allSettled(listeners);
     for (const result of results) {
       if (result.status !== 'fulfilled') continue;
@@ -313,14 +486,14 @@ export function createClient(options: ClientOptions = {}) {
   }
 
   async function drainRevocations(): Promise<void> {
-    if (!canContactApi() || disposed) return;
+    if (!foreground() || !canContactApi() || state.serviceStatus === 'unavailable') return;
     revoking ??= (async () => {
       for (const session of await store.revocations()) {
-        if (!canContactApi() || disposed) return;
+        if (!foreground() || !canContactApi() || state.serviceStatus === 'unavailable') return;
         try {
           await api.logout(session);
         } catch (error) {
-          if (error instanceof ApiError && error.code === 'NETWORK_ERROR') return;
+          if (error instanceof ApiError && error.retryable) return;
           if (!expired(error)) continue;
         }
         await store.removeRevocation(session.token);
@@ -330,14 +503,15 @@ export function createClient(options: ClientOptions = {}) {
     return revoking;
   }
 
-  async function requestSms(phone: string): Promise<SmsChallenge> {
-    return api.requestSms(phone);
+  async function requestSms(phone: string, intent?: AuthIntent): Promise<SmsChallenge> {
+    if (!canContactApi()) throw offlineError();
+    return api.requestSms(phone, intent);
   }
 
-  async function verifySms(phone: string, requestId: string, code: string): Promise<Session> {
+  async function verifySms(phone: string, requestId: string, code: string, intent?: AuthIntent, retryKey?: string): Promise<Session> {
     await initialize();
     const previous = active?.session;
-    const session = await api.verifySms(phone, requestId, code);
+    const session = await api.verifySms(phone, requestId, code, intent, retryKey);
     await updateSession(session, Boolean(previous), previous);
     wake();
     return session;
@@ -346,39 +520,82 @@ export function createClient(options: ClientOptions = {}) {
   async function signOut(): Promise<void> {
     await initialize();
     await updateSession(undefined, true, active?.session);
-    if (canContactApi()) void drainRevocations();
+    if (background) wake();
+    else void drainRevocations();
   }
 
-  async function commit(write: (scope: SessionScope) => Promise<void>): Promise<void> {
-    const scope = await requireActive();
-    await write(scope);
-    await publish(scope);
-    if (current(scope)) {
-      channel?.postMessage(scope.session.userId);
-      if (running?.scope === scope) repeatSync = true;
-      else schedule();
-    }
+  function commit<T>(write: (scope: SessionScope) => Promise<T>): Promise<T> {
+    return localWrite(async () => {
+      const scope = await requireActive();
+      let result: T;
+      try {
+        result = await write(scope);
+      } catch (failure) {
+        if (failure instanceof TrainingMealReset || failure instanceof RecordChanged) await publish(scope);
+        throw failure;
+      }
+      await publish(scope);
+      if (current(scope)) {
+        channel?.postMessage(scope.session.userId);
+        if (running?.scope === scope) repeatSync = true;
+        else schedule();
+      }
+      return result;
+    });
+  }
+
+  function setTrainingPreference(userId: string, setting: TrainingPreference, enabled: boolean, fromIntro = false): Promise<void> {
+    return localWrite(async () => {
+      const scope = await requireActive();
+      if (scope.session.userId !== userId) throw new SessionChanged();
+      const changes = { [setting]: enabled, ...(fromIntro ? { introDismissed: true } : {}) };
+      const saved = await store.saveTrainingPreferences(scope.session, changes);
+      if (!current(scope)) throw new SessionChanged();
+      state.trainingPreferences = { ...state.trainingPreferences, ...saved };
+      mirrorTrainingPreferences(store.storageKey(userId), changes);
+    });
+  }
+
+  async function pullRecords(scope: SessionScope, minimumGeneration = 0): Promise<void> {
+    const { records, reset, runSync } = await api.records(scope);
+    if (!current(scope)) throw new SessionChanged();
+    const generation = reset?.generation ?? 0;
+    if (generation < Math.max(minimumGeneration, state.resetGeneration)) throw invalidResponse();
+    scope.resetSupported = Boolean(reset);
+    scope.runSync = runSync;
+    await localWrite(async () => {
+      await store.merge(scope.session, records, generation);
+      await publish(scope);
+    });
   }
 
   async function flushRecords(scope: SessionScope): Promise<void> {
     while (current(scope) && canContactApi()) {
-      const mutations = await store.claim(scope.session);
+      const { mutations, resetGeneration } = await localWrite(() => store.claim(scope.session, scope.runSync === true));
       if (!mutations.length || !current(scope)) return;
-      const results = await api.sync(scope, mutations);
-      await store.acknowledge(scope.session, results);
-      await publish(scope);
+      const { results, reset } = await api.sync(scope, mutations, scope.resetSupported || resetGeneration ? resetGeneration : undefined);
+      if (reset && reset.generation !== resetGeneration) {
+        if (reset.generation < resetGeneration) throw invalidResponse();
+        await pullRecords(scope, reset.generation);
+        continue;
+      }
+      await localWrite(async () => {
+        await store.acknowledge(scope.session, results, resetGeneration);
+        await publish(scope);
+      });
     }
   }
 
   async function withAuth<T>(fn: (scope: SessionScope) => Promise<T>, requireNetwork = true): Promise<T> {
     const scope = await requireActive();
-    if (requireNetwork && !canContactApi()) throw new ApiError('OFFLINE', '此操作需要联网，请连接网络后重试。', 0, true);
+    if (requireNetwork && !canContactApi()) throw offlineError();
     try {
       const result = await fn(scope);
       if (!current(scope)) throw new SessionChanged();
       return result;
     } catch (error) {
       if (expired(error)) await expire(scope);
+      if (error instanceof ApiError && error.code === 'NETWORK_ERROR' && !canContactApi()) throw offlineError();
       throw error;
     }
   }
@@ -491,36 +708,88 @@ export function createClient(options: ClientOptions = {}) {
     }
   }
 
-  async function executeAI<T>(scope: SessionScope, kind: AiKind, tier: AiTier, input: object, taskId: string): Promise<AiResult<T>> {
+  async function executeAI<T>(scope: SessionScope, kind: AiKind, tier: AiTier, input: object, taskId: string,
+    generation: number, lookupOnly = false): Promise<AiResult<T>> {
     if (!(await store.hasAiConsent(scope.session, true))) throw consentRequired();
+    if (state.resetGeneration !== generation) throw new TrainingMealReset();
     const request = ++walletRequest;
-    const result = await api.runAI<T>(scope, taskId, kind, tier, input);
-    if (!current(scope)) throw new SessionChanged();
-    if (request === walletRequest) state.wallet = result.wallet;
-    return result;
+    try {
+      const result = await api.runAI<T>(scope, taskId, kind, tier, input, lookupOnly, scope.resetSupported || generation ? generation : undefined);
+      if (!current(scope)) throw new SessionChanged();
+      if (state.resetGeneration !== generation) throw new TrainingMealReset();
+      if (request === walletRequest) state.wallet = result.wallet;
+      return result;
+    } catch (error) {
+      if (feedbackEnabled && current(scope)) {
+        const { reference } = aiFailure(error);
+        if (reference) feedback.rememberReference(scope.session.userId, reference);
+      }
+      throw error;
+    }
+  }
+
+  async function executeMeal(scope: SessionScope, task: MealTask, generation: number): Promise<{ result: AiResult<MealEstimate>; recoveredLegacy?: boolean }> {
+    const { id: mealId, revision, mealType, rows, answers, confirmation, taskId } = task;
+    const base = { mealId, revision, mealType, rows };
+    const legacy = { ...base, ...(answers ? { answers } : {}) };
+    if (!confirmation) {
+      return { result: await executeAI<MealEstimate>(scope, 'meal', 'basic', legacy, taskId, generation, task.lookupOnly) };
+    }
+    const lookupLegacy = async () => ({
+      result: await executeAI<MealEstimate>(scope, 'meal', 'basic', legacy, taskId, generation, true), recoveredLegacy: true,
+    });
+    if (task.replacesLegacyEstimation) {
+      try {
+        return await lookupLegacy();
+      } catch (error) {
+        // The same revision may already contain this confirmed request after an interrupted response.
+        if (!(error instanceof ApiError && ['AI_TASK_NOT_FOUND', 'AI_TASK_MISMATCH'].includes(error.code))) throw error;
+      }
+    }
+    try {
+      return { result: await executeAI<MealEstimate>(scope, 'meal', 'basic', { ...base, confirmation }, taskId, generation) };
+    } catch (error) {
+      if (task.replacesLegacyEstimation && error instanceof ApiError && error.code === 'AI_TASK_MISMATCH') return lookupLegacy();
+      throw error;
+    }
   }
 
   async function flushMeals(scope: SessionScope, wallet: Wallet): Promise<void> {
+    const generation = state.resetGeneration;
     if (!(await store.hasAiConsent(scope.session, true))) return;
     for (const queued of await store.mealTasks(scope.session)) {
       if (!current(scope) || !canContactApi()) return;
       const task = await store.mealTask(scope.session, queued.id);
       if (!task || task.taskId !== queued.taskId) continue;
-      if (task.status === 'quota' && wallet.giftCny === 0 && !(wallet.autoPaidMeals && wallet.paidCny > 0)) continue;
-      const { id: mealId, revision, mealType, rows, answers, taskId } = task;
+      if (!task.lookupOnly && task.status === 'quota' && wallet.giftCny === 0 && !(wallet.autoPaidMeals && wallet.paidCny > 0)) continue;
       try {
-        const result = await executeAI<MealEstimate>(scope, 'meal', 'basic',
-          { mealId, revision, mealType, rows, ...(answers ? { answers } : {}) }, taskId);
+        const { result, recoveredLegacy } = await executeMeal(scope, task, generation);
         wallet = result.wallet;
         const estimate = decodeMealEstimate(result.output);
-        await store.finishMeal(scope.session, task, {
+        if (task.confirmation && !recoveredLegacy) estimate.questions = [];
+        await localWrite(() => store.finishMeal(scope.session, task, {
           status: estimate.questions.length ? 'needs_answers' : 'estimated', estimate,
-        });
+        }, recoveredLegacy));
       } catch (error) {
+        if (error instanceof TrainingMealReset) return;
+        if (error instanceof ApiError && error.code === 'AI_DATA_RESET') {
+          await pullRecords(scope);
+          return;
+        }
         if (error instanceof ApiError && error.code === 'AI_CONSENT_REQUIRED') return;
-        if (expired(error) || error instanceof SessionChanged ||
-          (error instanceof ApiError && error.retryable)) throw error;
-        await store.finishMeal(scope.session, task, { status: quotaExceeded(error) ? 'quota' : 'error', error: message(error) });
+        if (expired(error) || error instanceof SessionChanged) throw error;
+        if (task.lookupOnly && error instanceof ApiError && error.code === 'AI_TASK_NOT_FOUND') {
+          await localWrite(() => store.finishMeal(scope.session, task, { status: 'awaiting_confirmation' }));
+        } else {
+          const failure = aiFailure(error);
+          if (error instanceof ApiError && error.retryable && failure.reason !== 'checking' && failure.reason !== 'released') {
+            const detail = aiFailureText(failure, 'meal');
+            throw new ApiError(error.code, failure.reference ? detail + ' 参考号 ' + failure.reference : detail, error.status, true);
+          }
+          await localWrite(() => store.finishMeal(scope.session, task, {
+            status: quotaExceeded(error) ? task.confirmation ? 'confirmed_quota' : 'quota' : 'error', estimationFailure: failure,
+          }));
+        }
       }
       await publish(scope);
     }
@@ -530,26 +799,28 @@ export function createClient(options: ClientOptions = {}) {
     state.syncing = true;
     state.syncError = null;
     repeatSync = false;
-    let failed = false;
-    let retryable = false;
+    let failure: unknown;
     try {
-      const records = await api.records(scope);
-      if (!coachModeChecked) refreshCoachMode();
-      await store.merge(scope.session, records);
-      await publish(scope);
+      await pullRecords(scope);
       await flushRecords(scope);
+      if (!current(scope) || !canContactApi()) return;
       try {
         await recoverPurchases(scope);
       } catch (error) {
         if (expired(error)) throw error;
         if (error instanceof ApiError && error.retryable) schedule(10_000);
       }
+      if (!current(scope) || !canContactApi()) return;
       const wallet = await updateWallet(scope, () => api.wallet(scope));
       await flushMeals(scope, wallet);
       await flushRecords(scope);
-      retryAfter = 2_000;
-      retryAt = 0;
-      if (current(scope)) channel?.postMessage(scope.session.userId);
+      if (current(scope) && canContactApi()) {
+        retryAfter = 2_000;
+        retryAt = 0;
+        rateLimitedUntil = 0;
+        state.synced = true;
+        channel?.postMessage(scope.session.userId);
+      }
     } catch (error) {
       if (!current(scope)) return;
       if (expired(error)) {
@@ -560,14 +831,14 @@ export function createClient(options: ClientOptions = {}) {
         await restoreSession();
         return;
       }
-      failed = true;
-      retryable = error instanceof ApiError && error.retryable;
+      failure = error;
       state.syncError = message(error);
     } finally {
       if (current(scope)) {
         state.syncing = false;
-        if (failed && retryable) {
-          retryAt = Date.now() + retryAfter;
+        if (failure instanceof ApiError && failure.retryable) {
+          retryAt = Date.now() + Math.max(retryAfter, failure.retryAfterMs ?? 0);
+          if (failure.status === 429) rateLimitedUntil = retryAt;
           schedule(0);
           retryAfter = Math.min(retryAfter * 2, 60_000);
         } else if (repeatSync) {
@@ -578,10 +849,19 @@ export function createClient(options: ClientOptions = {}) {
   }
 
   async function sync(): Promise<void> {
+    const previous = active;
     await initialize();
     const scope = active;
-    if (!scope || !state.session || !canContactApi() || disposed) return;
+    if (!scope || (previous && previous !== scope) || !state.session || !canContactApi() || !foreground()) return;
+    if (background && !serviceAvailable()) {
+      await checkService();
+      if (!current(scope) || !foreground() || !canContactApi() || !serviceAvailable()) return;
+    }
     if (running?.scope === scope) return running.promise;
+    if (Date.now() < rateLimitedUntil) {
+      schedule(0);
+      return;
+    }
     cancelWake();
     const request = syncAccount(scope);
     running = { scope, promise: request };
@@ -592,6 +872,16 @@ export function createClient(options: ClientOptions = {}) {
     }
   }
 
+  async function retryConnection(): Promise<void> {
+    await initialize();
+    const scope = active;
+    if (hasNativeLifecycle) await refreshNetwork();
+    else refreshWebNetwork();
+    if (scope !== active || !foreground() || !canContactApi()) return;
+    if (state.serviceStatus !== 'available') await checkService();
+    if (scope && current(scope) && state.serviceStatus === 'available') await sync();
+  }
+
   function list<T = object>(kind: RecordKind): RecordEnvelope<T>[] {
     return state.records[kind] as RecordEnvelope<T>[];
   }
@@ -599,9 +889,10 @@ export function createClient(options: ClientOptions = {}) {
   async function dispose(): Promise<void> {
     disposed = true;
     cancelWake();
+    cancelServiceCheck();
     active?.controller.abort();
     active = undefined;
-    stopObservingReachability?.();
+    stopObservingReachability();
     channel?.close();
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', onOnline);
@@ -609,38 +900,100 @@ export function createClient(options: ClientOptions = {}) {
       document.removeEventListener('visibilitychange', onVisibility);
     }
     await Promise.allSettled(lifecycleListeners.map((listener) => listener.remove()));
-    await store.close();
+    await Promise.all([store.close(), feedback.close()]);
+  }
+
+  function checkFeedbackAccount(scope: SessionScope, userId: string) {
+    if (!feedbackEnabled || scope.session.userId !== userId) throw new SessionChanged();
   }
 
   return {
-    state: shallowReadonly(state), initialize, requestSms, verifySms, signOut, sync, dispose, list,
+    state: shallowReadonly(state), initialize, requestSms, verifySms, signOut, sync, retryConnection, dispose, list,
+    setTrainingPreference,
     listPurchaseProducts, purchase, retryPurchases,
+    setFeedbackEnabled(enabled: boolean) {
+      feedbackEnabled = enabled;
+    },
+    feedbackReferences(userId?: string): string[] {
+      return feedbackEnabled && userId && state.session?.userId === userId ? feedback.recentReferences(userId) : [];
+    },
+    pendingFeedback(userId: string): Promise<FeedbackReport[]> {
+      return withAuth((scope) => {
+        checkFeedbackAccount(scope, userId);
+        return feedback.reports(userId);
+      }, false);
+    },
+    queueFeedback(userId: string, report: FeedbackReport): Promise<void> {
+      return withAuth((scope) => {
+        checkFeedbackAccount(scope, userId);
+        return localWrite(() => feedback.add(userId, report));
+      }, false);
+    },
+    async sendFeedback(userId: string, report: FeedbackReport): Promise<void> {
+      await withAuth(async (scope) => {
+        checkFeedbackAccount(scope, userId);
+        await api.sendFeedback(scope, report);
+        if (current(scope)) await feedback.remove(userId, report.reportId);
+      });
+    },
+    storageKey(key: string): string {
+      return store.storageKey(key);
+    },
     get<T = object>(kind: RecordKind, id: string): RecordEnvelope<T> | undefined {
       return list<T>(kind).find((item) => item.id === id);
     },
     save(kind: RecordKind, id: string, data: object): Promise<void> {
-      return commit(({ session }) => store.save(session, [{ kind, id, data }]));
+      const generation = kind === 'measurement' ? undefined : state.resetGeneration;
+      return commit(({ session }) => store.save(session, [{ kind, id, data }], generation));
     },
-    saveMany(changes: readonly RecordChange[]): Promise<void> {
-      return commit(({ session }) => store.save(session, changes));
+    saveMany(changes: readonly RecordChange[], userId?: string, resetGeneration = state.resetGeneration): Promise<void> {
+      const generation = changes.some(({ kind }) => kind !== 'measurement') ? resetGeneration : undefined;
+      return commit(({ session }) => {
+        if (userId && session.userId !== userId) throw new SessionChanged();
+        return store.save(session, changes, generation);
+      });
+    },
+    prepareWorkout(id: string, options: WorkoutPreparation) {
+      const userId = state.session?.userId;
+      const generation = state.resetGeneration;
+      return commit(({ session }) => {
+        if (session.userId !== userId) throw new SessionChanged();
+        return store.prepareWorkout(session, id, options, generation);
+      });
     },
     remove(kind: RecordKind, id: string): Promise<void> {
-      return commit(({ session }) => store.remove(session, kind, id));
+      const generation = kind === 'measurement' ? undefined : state.resetGeneration;
+      return commit(({ session }) => store.remove(session, kind, id, generation));
     },
     resolveConflict(kind: RecordKind, id: string, choice: 'local' | 'remote'): Promise<void> {
-      return commit(({ session }) => store.resolve(session, kind, id, choice));
+      const generation = kind === 'measurement' ? undefined : state.resetGeneration;
+      return commit(({ session }) => store.resolve(session, kind, id, choice, generation));
     },
-    saveMeal(id: string, input: MealInput): Promise<void> {
-      return commit(({ session }) => store.saveMeal(session, id, input));
+    saveMeal(id: string, input: MealInput, details: MealDetailAnswer[] = [], context: MealSaveContext = {}): Promise<void> {
+      const generation = context.resetGeneration ?? state.resetGeneration;
+      return commit(({ session }) => {
+        if (context.userId && session.userId !== context.userId) throw new SessionChanged();
+        return store.saveMeal(session, id, input, details, context.expectedRevision, context.draftId, generation);
+      });
+    },
+    confirmMeal(id: string, input: MealInput, confirmation: MealConfirmation, context: MealSaveContext = {}): Promise<void> {
+      const generation = context.resetGeneration ?? state.resetGeneration;
+      return commit(({ session }) => {
+        if (context.userId && session.userId !== context.userId) throw new SessionChanged();
+        return store.confirmMeal(session, id, input, confirmation, context.expectedRevision, context.draftId, generation);
+      });
     },
     answerMeal(id: string, answers: Record<string, string>): Promise<void> {
-      return commit(({ session }) => store.answerMeal(session, id, answers));
+      const generation = state.resetGeneration;
+      return commit(({ session }) => store.answerMeal(session, id, answers, generation));
     },
     retryMeal(id: string): Promise<void> {
-      return commit(({ session }) => store.retryMeal(session, id));
+      const generation = state.resetGeneration;
+      return commit(({ session }) => store.retryMeal(session, id, generation));
     },
     async createShare(planId: string): Promise<string> {
       return withAuth(async (scope) => {
+        await pullRecords(scope);
         await flushRecords(scope);
         if (!(await store.canShare(scope.session, planId))) {
           throw new ApiError('PLAN_NOT_SYNCED', '请先同步当前训练计划并处理冲突，再生成分享码。');
@@ -662,11 +1015,27 @@ export function createClient(options: ClientOptions = {}) {
       }
       return result;
     },
-    runAI<T = object>(kind: AiKind, tier: AiTier, input: object, taskId = newId()): Promise<AiResult<T>> {
+    runAI<T = object>(kind: AiKind, tier: AiTier, input: object, taskId = newId(),
+      expected?: { userId: string; messageRecordId?: string; lookupOnly?: boolean; resetGeneration?: number }): Promise<AiResult<T>> {
+      const generation = expected?.resetGeneration ?? state.resetGeneration;
       return withAuth(async (scope) => {
+        if (expected && scope.session.userId !== expected.userId) throw new SessionChanged();
         if (!(await store.hasAiConsent(scope.session, false))) throw consentRequired();
+        await pullRecords(scope);
         await flushRecords(scope);
-        return executeAI<T>(scope, kind, tier, input, taskId);
+        if (state.resetGeneration !== generation) throw new TrainingMealReset();
+        const messageId = expected?.messageRecordId;
+        if (messageId && state.conflicts.some(({ kind, id }) => kind === 'coach' && id === messageId)) {
+          await localWrite(() => store.resolve(scope.session, 'coach', messageId, 'remote'));
+          await publish(scope);
+          throw new ApiError('COACH_MESSAGE_CHANGED', '已同步其他设备的请求状态。请查看这条消息。', 409);
+        }
+        try {
+          return await executeAI<T>(scope, kind, tier, input, taskId, generation, expected?.lookupOnly);
+        } catch (error) {
+          if (error instanceof ApiError && error.code === 'AI_DATA_RESET') await pullRecords(scope);
+          throw error;
+        }
       });
     },
   };

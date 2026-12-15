@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_launch_background">#0B2018</color>
+    <color name="brand_launch_background">#211E1B</color>
+    <color name="brand_warm_white">#F7F4ED</color>
+    <color name="brand_accent">#FF7542</color>
+    <color name="brand_page_background">@color/brand_warm_white</color>
 </resources>

@@ -1,12 +1,15 @@
 import type { CapacitorConfig } from '@capacitor/cli';
+import { appName, brandPalette } from './src/core/brand';
 
 const config: CapacitorConfig = {
   appId: 'app.fitnesscoach.mobile',
-  appName: '训练搭档',
+  appName,
   webDir: 'dist',
-  backgroundColor: '#0b2018',
+  backgroundColor: brandPalette.graphite,
+  android: { loggingBehavior: 'none' },
+  ios: { loggingBehavior: 'none' },
   plugins: {
-    LocalNotifications: { smallIcon: 'ic_stat_training' },
+    LocalNotifications: { smallIcon: 'ic_stat_training', iconColor: brandPalette.orange },
     SystemBars: { style: 'DARK', initialViewportFitValueHint: 'cover' },
   },
 };

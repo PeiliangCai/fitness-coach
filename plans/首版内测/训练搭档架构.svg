@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" width="880" height="1200" viewBox="0 0 880 1200" role="img" aria-labelledby="diagram-title diagram-description">
+  <title id="diagram-title">修身录日常版架构</title>
+  <desc id="diagram-description">
+    手机的修身录使用 IndexedDB 保存本机记录，联网后通过公网 HTTPS 补传。
+    家中 Windows 的 Tailscale Funnel 在 443 端口接入请求，再转发给 WSL 中监听 127.0.0.1:8010 的 FastAPI。
+    run-remote.sh 读取 .env 和 .env.remote 并启动 FastAPI，记录由后端读写家中电脑的 SQLite。
+    后端按需调用阿里云号码认证发送和核验验证码，也按需调用 AGICTO 制定训练计划或估算餐食。
+    阿里云经运营商把验证码发到手机短信，用户再填回修身录。
+  </desc>
+  <defs>
+    <style>
+      text { font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; fill: #191b20; }
+      .title { font-size: 47px; font-weight: 800; }
+      .section-title { font-size: 31px; font-weight: 750; }
+      .card-title { font-size: 30px; font-weight: 750; }
+      .body { font-size: 24px; fill: #464c59; }
+      .caption { font-size: 21px; font-weight: 620; fill: #2854cd; }
+      .inverse { fill: #f7f5ef; }
+      .inverse-muted { fill: #dce1ef; }
+      .monospace { font-family: ui-monospace, "Cascadia Code", "SF Mono", "Noto Sans CJK SC", monospace; }
+      .card { fill: #fffefa; stroke: #d8d6cf; stroke-width: 1.5; }
+      .arrow { fill: none; stroke: #2854cd; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-inverse { stroke: #9fb3ff; }
+    </style>
+    <marker id="arrow-blue" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M1 1 10 6 1 11Z" fill="#2854cd"/>
+    </marker>
+    <marker id="arrow-light" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M1 1 10 6 1 11Z" fill="#9fb3ff"/>
+    </marker>
+  </defs>
+
+  <rect width="880" height="1200" fill="#f7f5ef"/>
+  <text class="title" x="44" y="88">修身录日常版架构</text>
+
+  <!-- Phone and its offline database -->
+  <g id="phone">
+    <rect class="card" x="44" y="129" width="792" height="155" rx="22"/>
+    <text class="section-title" x="75" y="192">手机 · 修身录</text>
+    <text class="body" x="75" y="233">记录训练、餐食和体测</text>
+    <path class="arrow" d="M407 208 H458" marker-start="url(#arrow-blue)" marker-end="url(#arrow-blue)"/>
+    <rect x="481" y="151" width="327" height="112" rx="15" fill="#e8edfc"/>
+    <text class="card-title" x="505" y="195">本机 IndexedDB</text>
+    <text class="body" x="505" y="235">离线先存，联网后补传</text>
+  </g>
+
+  <!-- Home PC boundary and backend data -->
+  <rect x="44" y="350" width="792" height="399" rx="24" fill="#191b20"/>
+  <path class="arrow" d="M443 294 V350" marker-start="url(#arrow-blue)"/>
+  <path class="arrow arrow-inverse" d="M443 350 V403" marker-end="url(#arrow-light)"/>
+  <text class="caption" x="464" y="329">公网 HTTPS 请求与响应</text>
+  <text class="section-title inverse" x="72" y="391">家中电脑</text>
+
+  <g id="windows">
+    <rect x="72" y="414" width="736" height="89" rx="16" fill="#292d37"/>
+    <text class="card-title inverse" x="96" y="450">Windows · Tailscale Funnel</text>
+    <text class="body inverse-muted" x="96" y="486">公网入口 · 443 端口</text>
+  </g>
+  <path class="arrow arrow-inverse" d="M443 510 V539" marker-end="url(#arrow-light)"/>
+  <text class="caption inverse-muted" x="464" y="533">转发到 WSL 本机</text>
+
+  <g id="backend">
+    <rect class="card" x="72" y="548" width="480" height="171" rx="16"/>
+    <text class="card-title" x="96" y="589">WSL · FastAPI 日常后端</text>
+    <text class="body monospace" x="96" y="623">127.0.0.1:8010</text>
+    <path d="M96 637 H527" stroke="#dedcd5"/>
+    <text class="caption monospace" x="96" y="667">run-remote.sh</text>
+    <text class="body" x="96" y="700">读取 .env 与 .env.remote，启动此后端</text>
+  </g>
+
+  <path class="arrow arrow-inverse" d="M560 628 H597" marker-start="url(#arrow-light)" marker-end="url(#arrow-light)"/>
+  <g id="sqlite">
+    <rect class="card" x="605" y="548" width="203" height="171" rx="16"/>
+    <text class="card-title" x="706.5" y="598" text-anchor="middle">SQLite</text>
+    <text class="body" x="706.5" y="638" text-anchor="middle">持久数据库</text>
+    <text class="caption" x="706.5" y="677" text-anchor="middle">后端读写</text>
+  </g>
+
+  <!-- The backend calls each cloud service independently. -->
+  <path class="arrow arrow-inverse" d="M312 725 V750"/>
+  <path class="arrow" d="M312 750 V785 H236 M312 785 H643"/>
+  <path class="arrow" d="M236 785 V846" marker-end="url(#arrow-blue)"/>
+  <path class="arrow" d="M643 785 V846" marker-end="url(#arrow-blue)"/>
+  <text class="caption" x="258" y="825">请求发码与核验</text>
+  <text class="caption" x="665" y="825">按需调用</text>
+
+  <g id="sms-service">
+    <rect class="card" x="44" y="856" width="382" height="113" rx="20"/>
+    <text class="card-title" x="71" y="904">阿里云号码认证</text>
+    <text class="body" x="71" y="941">短信验证码服务</text>
+  </g>
+  <g id="ai-service">
+    <rect class="card" x="454" y="856" width="382" height="113" rx="20"/>
+    <text class="card-title" x="481" y="904">AGICTO</text>
+    <text class="body" x="481" y="941">AI 制定训练计划、估算餐食</text>
+  </g>
+
+  <!-- A separate delivery path keeps the SMS return easy to follow. -->
+  <path class="arrow" d="M236 977 V1017" marker-end="url(#arrow-blue)"/>
+  <text class="caption" x="258" y="1005">下发验证码</text>
+  <g id="sms-delivery">
+    <rect class="card" x="44" y="1027" width="792" height="128" rx="20"/>
+    <text class="section-title" x="71" y="1071">短信送达与回填</text>
+    <rect x="72" y="1090" width="159" height="45" rx="12" fill="#e8edfc"/>
+    <rect x="288" y="1090" width="167" height="45" rx="12" fill="#e8edfc"/>
+    <rect x="513" y="1090" width="294" height="45" rx="12" fill="#e8edfc"/>
+    <path class="arrow" d="M242 1112 H277" marker-end="url(#arrow-blue)"/>
+    <path class="arrow" d="M467 1112 H501" marker-end="url(#arrow-blue)"/>
+    <text class="body" x="151.5" y="1121" text-anchor="middle">运营商</text>
+    <text class="body" x="371.5" y="1121" text-anchor="middle">手机短信</text>
+    <text class="body" x="660" y="1121" text-anchor="middle">用户填回修身录</text>
+  </g>
+</svg>

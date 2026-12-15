@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from fitness_server.api.errors import ApiError
 from fitness_server.app import create_app
 from fitness_server.coaching.providers import Agicto, LocalCoach, Price
-from fitness_server.coaching.smoke import BudgetedCoach, SmokeFailure, SmokeSession
+from fitness_server.coaching.smoke import BudgetedCoach, SmokeFailure, SmokeSession, StageNeedsReview
 from fitness_server.settings import Settings
 
 
@@ -82,6 +82,43 @@ class LiveModelSmokeTest(unittest.TestCase):
                 self.assertIsNone(app.state.wechat)
                 app.state.coaching = None
                 self.assertEqual(client.get("/api/v1/health").json()["coachMode"], "unavailable")
+
+    def test_no_history_plan_runs_with_a_separate_account_and_chinese_prompt(self):
+        provider = LocalCoach()
+        provider.complete = Mock(wraps=provider.complete)
+        budget = BudgetedCoach(provider, max_calls=2, max_cost=1_000_000)
+        with TemporaryDirectory() as directory:
+            with self.smoke(Path(directory) / "isolated.sqlite3", budget) as (smoke, output):
+                smoke.run_cases(("plan_beginner", "plan_beginner_no_history"))
+                self.assertIn('"case": "plan_beginner_no_history"', output.getvalue())
+                self.assertTrue(any(kind == "workout" for kind, _ in smoke.records()))
+        self.assertEqual(budget.calls, 2)
+        _, messages, kind, context = provider.complete.call_args.args
+        self.assertEqual(kind, "plan")
+        self.assertEqual(context["recentWorkouts"], [])
+        self.assertEqual(context["recentMeasurements"], [])
+        self.assertIsNone(context["activePlan"])
+        self.assertIn("每个动作的 weightKg 填 0", messages[0]["content"])
+        provider_data = json.loads(messages[1]["content"])
+        self.assertEqual(provider_data["已确认的训练能力"], {"当前训练状态": "刚开始训练"})
+        self.assertNotIn("beginner", messages[1]["content"])
+
+    def test_confirmed_malatang_sends_preanswers_in_one_estimate(self):
+        provider = LocalCoach()
+        provider.complete = Mock(wraps=provider.complete)
+        budget = BudgetedCoach(provider, max_calls=1, max_cost=1_000_000)
+        with TemporaryDirectory() as directory:
+            with self.smoke(Path(directory) / "isolated.sqlite3", budget) as (smoke, _):
+                smoke.run_cases(("meal_confirmed_malatang",))
+        provider.complete.assert_called_once()
+        _, messages, kind, context = provider.complete.call_args.args
+        self.assertEqual(kind, "meal")
+        self.assertNotIn("initialRanges", context["meal"])
+        self.assertIn("一次估算整餐", messages[0]["content"])
+        provider_meal = json.loads(messages[1]["content"])["meal"]
+        self.assertEqual(provider_meal["rows"][0]["note"], "清汤底，只吃料没喝汤")
+        self.assertEqual([detail["kind"] for detail in provider_meal["confirmation"]["details"]], ["portion", "ingredients"])
+        self.assertIn("400 克", provider_meal["confirmation"]["details"][0]["answer"])
 
     def test_interrupted_meal_recovers_initial_and_calls_clarification_only(self):
         with TemporaryDirectory() as folder, TemporaryFile("w+", encoding="utf-8") as audit:
@@ -158,7 +195,7 @@ class LiveModelSmokeTest(unittest.TestCase):
             initial.log({"event": "limit", **initial.limits})
             initial.complete = Mock(side_effect=RuntimeError("中断时尚未写入上游尝试"))
             with self.smoke(path, initial) as (smoke, _):
-                with self.assertRaisesRegex(RuntimeError, "尚未写入"):
+                with self.assertRaisesRegex(StageNeedsReview, "AI_USAGE_PENDING"):
                     smoke.plan()
                 self.assertLess(smoke.wallet()["giftCny"], 10)
             self.assertEqual(initial.calls, 0)

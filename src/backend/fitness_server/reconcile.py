@@ -14,7 +14,9 @@ def pending_tasks(db):
     with db.connect() as connection:
         return [dict(row) for row in connection.execute(
             "SELECT user_id, task_id, model, price, state, started_at, provider_id, usage, hold_gift, hold_paid, "
-            "output IS NOT NULL AS has_output FROM ai_tasks WHERE state = 'usage_pending' "
+            "(output IS NOT NULL OR EXISTS (SELECT 1 FROM retired_activity_tasks AS retired "
+            "WHERE retired.user_id = ai_tasks.user_id AND retired.task_id = ai_tasks.task_id "
+            "AND retired.validated_output = 1)) AS has_output FROM ai_tasks WHERE state = 'usage_pending' "
             "OR (state = 'running' AND started_at <= ?) ORDER BY started_at",
             (int(time.time()) - WAIT_FOR_INTERRUPTED_TASK,),
         )]
@@ -31,7 +33,10 @@ def resolve_task(db, user_id, task_id, reference, cost):
         audit["reconciliation"] = {"reference": reference, "time": int(time.time()), "billedMicros": cost}
         state = "released"
         if cost is not None:
-            if task["output"] is None:
+            validated_output = task["output"] is not None or connection.execute(
+                "SELECT 1 FROM retired_activity_tasks WHERE user_id = ? AND task_id = ? AND validated_output = 1", (user_id, task_id),
+            ).fetchone() is not None
+            if not validated_output:
                 raise ValueError("任务缺少通过校验的输出，只能释放预留额度")
             charge_task(connection, task, cost)
             state = "completed"

@@ -1,7 +1,9 @@
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+
+from .updates.release import android_release_directory
 
 
 @dataclass(frozen=True)
@@ -10,6 +12,8 @@ class Settings:
     db_path: Path
     allowed_phones: frozenset[str] = frozenset()
     cors_origins: tuple[str, ...] = ()
+    android_release_dir: Path = field(default_factory=android_release_directory)
+    android_mirror_proxy: str | None = field(default=None, repr=False)
 
     @property
     def local_providers(self):
@@ -30,4 +34,7 @@ class Settings:
         origins = tuple(origin.strip() for origin in os.getenv("FITNESS_CORS_ORIGINS", "").split(",") if origin.strip())
         if "*" in origins:
             raise ValueError("FITNESS_CORS_ORIGINS 应逐项指定允许的来源")
-        return cls(mode, Path(db_path or f"data/{mode}.sqlite3").expanduser().resolve(), phones, origins)
+        return cls(
+            mode, Path(db_path or f"data/{mode}.sqlite3").expanduser().resolve(), phones, origins,
+            android_mirror_proxy=os.getenv("FITNESS_ANDROID_MIRROR_PROXY") or None,
+        )

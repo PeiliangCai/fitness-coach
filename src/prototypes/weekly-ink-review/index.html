@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#efede6">
+  <title>本周训练 · 交互评审</title>
+  <link rel="stylesheet" href="./weekly.css">
+  <script src="./weekly.js" defer></script>
+</head>
+<body>
+  <main class="review">
+    <header class="review-header">
+      <div class="review-top">
+        <p class="review-brand"><span class="brand-mark" aria-hidden="true"></span>修身录 <span>设计评审</span></p>
+        <a class="ink-link" href="./ink.html">开场动效 <span class="external-arrow" aria-hidden="true"></span></a>
+      </div>
+      <h1>本周训练</h1>
+      <p class="review-intro">用同一组示例记录，体验三种查看方式。</p>
+    </header>
+
+    <div class="review-switch" role="group" aria-label="选择本周训练样稿">
+      <button type="button" data-switch="dashboard" aria-pressed="true" aria-controls="dashboard">仪表盘</button>
+      <button type="button" data-switch="summary" aria-pressed="false" aria-controls="summary">训练摘要</button>
+      <button type="button" data-switch="journal" aria-pressed="false" aria-controls="journal">训练手账</button>
+    </div>
+
+    <noscript><p>开启 JavaScript 后可切换训练日期和评审样稿。</p></noscript>
+
+    <div class="gallery">
+      <section class="sample sample-dashboard" id="dashboard" data-sample="dashboard" data-active="true" aria-labelledby="dashboard-title">
+        <h2 class="sample-caption" id="dashboard-title">仪表盘</h2>
+        <div class="app frame-dashboard">
+          <header class="app-header">
+            <div class="dashboard-heading">
+              <span class="pulse-icon" aria-hidden="true"></span>
+              <h3>训练总览</h3>
+              <span class="week-index" data-week-index></span>
+            </div>
+            <div data-week-navigation></div>
+          </header>
+
+          <div class="gauge" role="img" aria-label="计划达成" data-gauge>
+            <canvas aria-hidden="true"></canvas>
+            <div class="gauge-readout" aria-hidden="true">
+              <div class="gauge-value"><span data-plan-done></span><span class="gauge-slash">/</span><span data-plan-total></span></div>
+              <div class="gauge-caption">完成 / 计划 <span>·</span> 天</div>
+              <div class="gauge-no-plan">无训练计划</div>
+            </div>
+          </div>
+
+          <dl class="dashboard-metrics">
+            <div><dt>实练天数</dt><dd><strong data-trained-count></strong> 天</dd></div>
+            <div><dt>实练时长</dt><dd><strong data-trained-minutes></strong> 分钟</dd></div>
+          </dl>
+
+          <div class="day-strip" role="group" aria-label="选择训练日期" data-days></div>
+          <section class="day-detail dashboard-detail" id="dashboard-detail" aria-labelledby="dashboard-day-title">
+            <div class="day-detail-top">
+              <p class="detail-date" data-day-date></p>
+              <span class="status-badge" data-day-status></span>
+            </div>
+            <h4 id="dashboard-day-title" data-day-title></h4>
+            <p class="detail-meta" data-day-meta></p>
+            <ul class="exercise-list" aria-label="当天动作" data-exercises></ul>
+          </section>
+        </div>
+      </section>
+
+      <section class="sample sample-summary" id="summary" data-sample="summary" data-active="false" aria-labelledby="summary-title">
+        <h2 class="sample-caption" id="summary-title">训练摘要</h2>
+        <div class="app frame-summary">
+          <header class="app-header">
+            <h3>一周活动</h3>
+            <div data-week-navigation></div>
+          </header>
+
+          <div class="day-strip" role="group" aria-label="选择活动日期" data-days></div>
+          <section class="day-detail summary-detail" id="summary-detail" aria-labelledby="summary-day-title">
+            <div class="activity-hero" data-day-hero>
+              <div class="activity-hero-copy">
+                <span class="status-badge" data-day-status></span>
+                <h4 id="summary-day-title" data-day-title></h4>
+                <p class="detail-meta" data-day-meta></p>
+              </div>
+              <div class="activity-date">
+                <time data-day-number></time>
+                <p data-day-date></p>
+              </div>
+            </div>
+            <div class="summary-actions" data-summary-actions>
+              <h5 data-actions-title></h5>
+              <ul class="exercise-list" aria-label="当天动作" data-exercises></ul>
+            </div>
+          </section>
+
+          <div class="summary-totals">
+            <h4>周训练量</h4>
+            <dl class="summary-metrics">
+              <div><dt>实练天数</dt><dd><strong data-trained-count></strong> 天</dd></div>
+              <div><dt>实练时长</dt><dd><strong data-trained-minutes></strong> 分钟</dd></div>
+              <div><dt>计划天数</dt><dd><strong data-plan-total></strong> 天</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="sample sample-journal" id="journal" data-sample="journal" data-active="false" aria-labelledby="journal-title">
+        <h2 class="sample-caption" id="journal-title">训练手账</h2>
+        <div class="app frame-journal">
+          <header class="app-header">
+            <h3>一周手账</h3>
+            <div data-week-navigation></div>
+            <p class="journal-totals">计划 <strong data-plan-total></strong> 天 <span></span> 实练 <strong data-trained-count></strong> 天 <span></span> <strong data-trained-minutes></strong> 分钟</p>
+          </header>
+
+          <ol class="timeline" aria-label="七天训练日程" data-days></ol>
+          <section class="day-detail journal-detail" id="journal-detail" aria-label="当天动作" data-journal-detail>
+            <p class="detail-meta" data-day-meta></p>
+            <ul class="exercise-list" aria-label="当天动作" data-exercises></ul>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <footer class="review-footer">
+      <p class="sample-note">示例记录按设备所在的自然周排布，切换日期会同步三稿。</p>
+      <nav class="references" aria-label="设计参考">
+        <p>训练摘要参考按日选择与按周浏览。 <a href="https://support.apple.com/en-gb/guide/fitness-plus/apdf222051d8/ios" target="_blank" rel="noopener">Apple Fitness+ 自定计划 <span class="external-arrow" aria-hidden="true"></span></a></p>
+        <p>训练手账参考按日查看训练日程。 <a href="https://www8.garmin.com/manuals-apac/webhelp/forerunner265series/ZH-CN/GUID-0BD92539-62D1-4F8D-A353-27D0A7AFD9D6-5329.html" target="_blank" rel="noopener">Garmin Connect 训练日历 <span class="external-arrow" aria-hidden="true"></span></a></p>
+      </nav>
+    </footer>
+
+    <p class="sr-only" role="status" aria-atomic="true" data-announcement></p>
+  </main>
+
+  <template id="week-navigation">
+    <div class="week-navigation" role="group" aria-label="切换训练周">
+      <button type="button" class="week-arrow" data-week-step="-1" aria-label="上一周"><span class="chevron chevron-left" aria-hidden="true"></span></button>
+      <p class="week-range"><time data-week-start></time><span aria-hidden="true">–</span><span class="sr-only">至</span><time data-week-end></time></p>
+      <button type="button" class="week-arrow" data-week-step="1" aria-label="下一周"><span class="chevron" aria-hidden="true"></span></button>
+      <button type="button" class="week-home" data-week-home aria-label="回到本周">本周</button>
+    </div>
+  </template>
+</body>
+</html>

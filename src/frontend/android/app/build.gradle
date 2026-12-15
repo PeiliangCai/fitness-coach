@@ -1,6 +1,10 @@
 apply plugin: 'com.android.application'
 
 def wechatAppId = providers.environmentVariable('FITNESS_WECHAT_APP_ID').orElse('').get()
+def updateChannel = providers.gradleProperty('fitnessAndroidChannel').orElse('daily').get()
+if (!(updateChannel in ['daily', 'store'])) {
+    throw new GradleException('fitnessAndroidChannel must be daily or store')
+}
 
 android {
     namespace = "app.fitnesscoach.mobile"
@@ -9,8 +13,10 @@ android {
         applicationId "app.fitnesscoach.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 18
+        versionName "1.17"
+        buildConfigField 'int', 'BUILTIN_WEB_VERSION', '38'
+        buildConfigField 'boolean', 'DAILY_UPDATES', 'false'
         resValue "string", "fitness_wechat_app_id", wechatAppId
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -19,10 +25,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig true
+    }
     buildTypes {
         release {
+            buildConfigField 'boolean', 'DAILY_UPDATES', (updateChannel == 'daily').toString()
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    if (updateChannel == 'daily') {
+        sourceSets.release {
+            manifest.srcFile 'src/daily/AndroidManifest.xml'
+            res.srcDir 'src/daily/res'
+            assets.srcDir 'src/daily/assets'
         }
     }
 }
@@ -39,8 +56,11 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation 'com.tencent.mm.opensdk:wechat-sdk-android:6.8.40'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.1'
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    testImplementation 'org.json:json:20260814'
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')

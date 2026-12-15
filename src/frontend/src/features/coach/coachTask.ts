@@ -1,18 +1,24 @@
 import type { AiKind, AiTier, CoachMode } from '../../core/types'
+import { client } from '../../core/client'
+import { coachWorkKey } from '../../storage/training-meal-cache'
 import { parsePlanTemplate } from '../plans/template'
 import { isMealRanges } from '../records/nutrition'
 import type { NutritionTarget, PlanTemplate } from '../records/types'
 
-export type CoachIntent = Exclude<AiKind, 'meal'>
+export type CoachIntent = Exclude<AiKind, 'meal' | 'chat' | 'plan_import'>
 
-export interface CoachInput {
-  goal: string
+export interface CoachPreferences {
+  goal?: string
   equipment?: string
   strength?: string
   recovery?: string
   availability?: string
   mealHabits?: string
   notes?: string
+}
+
+export interface CoachInput extends CoachPreferences {
+  goal: string
   workoutId?: string
 }
 
@@ -46,11 +52,16 @@ export const coachIntents: { id: CoachIntent; label: string }[] = [
 ]
 
 function asNutrition(value: unknown): NutritionTarget | undefined {
-  if (value && typeof value === 'object' && 'ranges' in value && 'explanation' in value
-    && isMealRanges(value.ranges) && typeof value.explanation === 'string') {
-    return { ranges: value.ranges, explanation: value.explanation }
+  if (!value || typeof value !== 'object') return
+  const { ranges, explanation, summary, basis, adjustment, energyEstimate } = value as Record<string, unknown>
+  if (!isMealRanges(ranges) || typeof explanation !== 'string') return
+  return {
+    ranges, explanation,
+    ...(typeof summary === 'string' && summary.trim() ? { summary } : {}),
+    ...(Array.isArray(basis) && basis.every((item) => typeof item === 'string') ? { basis } : {}),
+    ...(typeof adjustment === 'string' && adjustment.trim() ? { adjustment } : {}),
+    ...(energyEstimate === 'reference' || energyEstimate === 'personal' ? { energyEstimate } : {}),
   }
-  return undefined
 }
 
 export function readProposal(intent: CoachIntent, value: unknown): CoachProposal | undefined {
@@ -70,12 +81,12 @@ export function readProposal(intent: CoachIntent, value: unknown): CoachProposal
 }
 
 function cacheKey(userId: string) {
-  return 'fitness-coach.coach-work.v1.' + userId
+  return client.storageKey(coachWorkKey(userId))
 }
 
-export function restoreCoachWork(userId: string): StoredCoachWork | undefined {
+export function restoreCoachWork(userId: string, storage = globalThis.localStorage): StoredCoachWork | undefined {
   try {
-    const raw = localStorage.getItem(cacheKey(userId))
+    const raw = storage.getItem(cacheKey(userId))
     if (!raw) return undefined
     const cached = JSON.parse(raw) as StoredCoachWork
     if (!cached.task?.id || !coachIntents.some(({ id }) => id === cached.task.intent)
@@ -87,10 +98,10 @@ export function restoreCoachWork(userId: string): StoredCoachWork | undefined {
   }
 }
 
-export function persistCoachWork(userId: string, work?: StoredCoachWork): boolean {
+export function persistCoachWork(userId: string, work?: StoredCoachWork, storage = globalThis.localStorage): boolean {
   try {
-    if (work) localStorage.setItem(cacheKey(userId), JSON.stringify(work))
-    else localStorage.removeItem(cacheKey(userId))
+    if (work) storage.setItem(cacheKey(userId), JSON.stringify(work))
+    else storage.removeItem(cacheKey(userId))
     return true
   } catch {
     return false

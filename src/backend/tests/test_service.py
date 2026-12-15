@@ -9,7 +9,7 @@ from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Event
+from threading import Barrier, Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -70,6 +70,33 @@ class ServiceTest(unittest.TestCase):
 
     def task(self, **extra):
         return {"taskId": str(uuid4()), "kind": "nutrition", "tier": "basic", "input": {"goal": "增肌", "mealHabits": "每天三餐"}, **extra}
+
+    def test_two_verified_registration_challenges_can_only_create_one_account(self):
+        phone = "+8619800000022"
+        payload = {"phone": phone, "intent": "register"}
+        challenges = [self.client.post(f"{PREFIX}/auth/sms", json=payload).raise_for_status().json() for _ in range(2)]
+        provider_check = self.app.state.sms.verify
+        running = Barrier(2, timeout=5)
+
+        def check(*args):
+            running.wait()
+            return provider_check(*args)
+
+        def register(challenge):
+            return self.client.post(f"{PREFIX}/auth/verify", json={
+                **payload, "requestId": challenge["requestId"], "code": challenge["devCode"],
+            })
+
+        with patch.object(self.app.state.sms, "verify", side_effect=check), ThreadPoolExecutor(max_workers=2) as workers:
+            replies = list(workers.map(register, challenges))
+        self.assertCountEqual([reply.status_code for reply in replies], (200, 409))
+        conflict = next(reply for reply in replies if reply.status_code == 409)
+        self.assertEqual(conflict.json()["code"], "ACCOUNT_ALREADY_REGISTERED")
+        with self.app.state.database.connect() as connection:
+            self.assertEqual(connection.execute("SELECT count(*) FROM accounts WHERE phone = ?", (phone,)).fetchone()[0], 1)
+            self.assertEqual(connection.execute(
+                "SELECT count(*) FROM sessions JOIN accounts ON accounts.id = sessions.user_id WHERE accounts.phone = ?", (phone,),
+            ).fetchone()[0], 1)
 
     def test_cached_usage_fields_must_match_account_rates(self):
         price = Price(Decimal("4"), Decimal("8"), Decimal("1"))

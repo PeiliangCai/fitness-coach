@@ -1,8 +1,10 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { parsePlanTemplate } from '../features/plans/template';
 import { bundledApiBaseUrl, configuredApiBaseUrl } from './api-configuration';
+import type { FeedbackReceipt, FeedbackReport } from './feedback';
 import type {
-  AiKind, AiResult, AiTier, CloudRecord, CoachMode, Mutation, MutationResult, PlanTemplate, PurchaseCatalogItem, PurchaseCredit,
-  RecordKind, Session, SmsChallenge, Wallet, WechatOrder, WechatPayment,
+  AiKind, AiResult, AiTier, AuthIntent, CloudRecord, CoachMode, Mutation, MutationResult, PlanTemplate, PurchaseCatalogItem, PurchaseCredit,
+  RecordKind, RecordReset, RecordSnapshot, Session, SmsChallenge, SyncReceipt, Wallet, WechatOrder, WechatPayment,
 } from './types';
 import { recordKinds } from './types';
 
@@ -12,6 +14,7 @@ export class ApiError extends Error {
     message: string,
     public readonly status = 0,
     public readonly retryable = false,
+    public readonly retryAfterMs?: number,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -30,9 +33,12 @@ export interface RequestSession {
 interface TransportOptions {
   method?: 'GET' | 'POST';
   body?: object;
+  headers?: Record<string, string>;
   auth?: RequestSession;
+  signal?: AbortSignal;
   timeoutMs?: number;
   trackReachability?: boolean;
+  health?: boolean;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -48,13 +54,19 @@ function readJson(value: unknown): unknown {
   }
 }
 
-function requestError(status: number, body: unknown): ApiError {
+function retryDelay(header?: string): number | undefined {
+  if (!header) return undefined;
+  const ms = /^\d+$/.test(header) ? Number(header) * 1_000 : Date.parse(header) - Date.now();
+  return Number.isFinite(ms) ? Math.min(Math.max(ms, 0), 2_147_483_647) : undefined;
+}
+
+function requestError(status: number, body: unknown, retryAfter?: string): ApiError {
   const code = isObject(body) && typeof body.code === 'string' ? body.code : `HTTP_${status}`;
   const message = isObject(body) && typeof body.message === 'string' ? body.message :
     (status === 401 ? '登录已过期，请重新登录。' : '暂时无法完成请求，请稍后重试。');
   const retryable = isObject(body) && typeof body.retryable === 'boolean' ? body.retryable :
     [408, 425, 429].includes(status) || status >= 500;
-  return new ApiError(code, message, status, retryable);
+  return new ApiError(code, message, status, retryable, retryDelay(retryAfter));
 }
 
 function decodeWallet(value: unknown): Wallet {
@@ -76,6 +88,14 @@ function decodeRecord(value: unknown): CloudRecord {
     deleted: value.deleted,
     data: value.data as object | null,
   };
+}
+
+function decodeReset({ resetGeneration, resetCutoff }: Record<string, unknown>): RecordReset | undefined {
+  if (resetGeneration === undefined && resetCutoff === undefined) return;
+  if (typeof resetGeneration !== 'number' || !Number.isSafeInteger(resetGeneration) || resetGeneration < 0 ||
+    (resetGeneration === 0 ? resetCutoff !== null
+      : typeof resetCutoff !== 'string' || !Number.isFinite(Date.parse(resetCutoff)))) throw invalidResponse();
+  return { generation: resetGeneration, cutoff: resetCutoff as string | null };
 }
 
 function decodeWechatOrder(value: unknown): WechatOrder {
@@ -101,13 +121,17 @@ function decodeWechatOrder(value: unknown): WechatOrder {
 }
 
 export class FitnessApi {
-  private readonly endpoint: string;
+  readonly endpoint: string;
   private readonly reachabilityListeners = new Set<(reachable: boolean) => void>();
   private requestId = 0;
   private lastReachabilityId = 0;
 
   constructor(endpoint = bundledApiBaseUrl()) {
     this.endpoint = configuredApiBaseUrl(endpoint) || '/api/v1';
+    if (this.endpoint === '/api/v1' && !Capacitor.isNativePlatform() && typeof location !== 'undefined' &&
+      /^https?:\/\//i.test(location.origin)) {
+      this.endpoint = `${location.origin}${this.endpoint}`;
+    }
   }
 
   observeReachability(listener: (reachable: boolean) => void): () => void {
@@ -115,23 +139,33 @@ export class FitnessApi {
     return () => this.reachabilityListeners.delete(listener);
   }
 
+  invalidateReachability(): void {
+    this.lastReachabilityId = this.requestId;
+  }
+
   private reportReachability(id: number, reachable: boolean): void {
-    if (id < this.lastReachabilityId) return;
+    if (id <= this.lastReachabilityId) return;
     this.lastReachabilityId = id;
     for (const listener of this.reachabilityListeners) listener(reachable);
   }
 
   private networkError(id: number, trackReachability: boolean): ApiError {
     if (trackReachability) this.reportReachability(id, false);
-    return new ApiError('NETWORK_ERROR', '连接服务失败。恢复网络后会重试已保存的记录。', 0, true);
+    return new ApiError('NETWORK_ERROR', '暂时无法连接服务，请稍后重试。', 0, true);
   }
 
   private async request(path: string, options: TransportOptions = {}): Promise<unknown> {
     const url = `${this.endpoint}${path}`;
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
     if (options.body) headers['Content-Type'] = 'application/json';
     if (options.auth) headers.Authorization = `Bearer ${options.auth.session.token}`;
-    if (options.auth?.signal.aborted) throw new ApiError('SESSION_CHANGED', '当前登录账号已变更。');
+    const signal = options.auth?.signal ?? options.signal;
+    function checkCancelled() {
+      if (!signal?.aborted) return;
+      if (options.auth) throw new ApiError('SESSION_CHANGED', '当前登录账号已变更。');
+      throw new ApiError('REQUEST_CANCELLED', '连接检查已取消。');
+    }
+    checkCancelled();
 
     const requestId = ++this.requestId;
     const trackReachability = options.trackReachability !== false;
@@ -139,6 +173,7 @@ export class FitnessApi {
     const method = options.method ?? 'GET';
     let status: number;
     let body: unknown;
+    let retryAfter: string | undefined;
 
     try {
       if (Capacitor.isNativePlatform()) {
@@ -147,15 +182,18 @@ export class FitnessApi {
         }
         const response = await CapacitorHttp.request({
           url, method, headers, data: options.body, responseType: 'json',
-          connectTimeout: 10_000, readTimeout: timeoutMs, disableRedirects: true,
+          connectTimeout: options.health ? timeoutMs : 10_000, readTimeout: timeoutMs, disableRedirects: true,
         });
         status = response.status;
         body = readJson(response.data);
+        if (status === 429 || status === 503) {
+          retryAfter = Object.entries(response.headers ?? {}).find(([name]) => name.toLowerCase() === 'retry-after')?.[1];
+        }
       } else {
         const controller = new AbortController();
         const abort = () => controller.abort();
         const timeout = globalThis.setTimeout(abort, timeoutMs);
-        options.auth?.signal.addEventListener('abort', abort, { once: true });
+        signal?.addEventListener('abort', abort, { once: true });
         try {
           const response = await fetch(url, {
             method, headers, body: options.body ? JSON.stringify(options.body) : undefined,
@@ -163,27 +201,31 @@ export class FitnessApi {
           });
           status = response.status;
           body = readJson(await response.text());
+          if (status === 429 || status === 503) retryAfter = response.headers.get('Retry-After') ?? undefined;
         } finally {
           globalThis.clearTimeout(timeout);
-          options.auth?.signal.removeEventListener('abort', abort);
+          signal?.removeEventListener('abort', abort);
         }
       }
     } catch (error) {
+      checkCancelled();
       if (error instanceof ApiError) throw error;
-      if (options.auth?.signal.aborted) throw new ApiError('SESSION_CHANGED', '当前登录账号已变更。');
       throw this.networkError(requestId, trackReachability);
     }
 
-    if (options.auth?.signal.aborted) throw new ApiError('SESSION_CHANGED', '当前登录账号已变更。');
+    checkCancelled();
     if (status === 0) throw this.networkError(requestId, trackReachability);
-    if (trackReachability) this.reportReachability(requestId, true);
-    if (status < 200 || status >= 300) throw requestError(status, body);
+    const ok = status >= 200 && status < 300;
+    const healthy = ok && isObject(body) && body.status === 'ok';
+    if (trackReachability) this.reportReachability(requestId, options.health ? healthy : status < 500);
+    if (!ok) throw requestError(status, body, retryAfter);
+    if (options.health && !healthy) throw invalidResponse();
     return body;
   }
 
-  async getCoachMode(): Promise<CoachMode | null> {
-    const result = await this.request('/health', { timeoutMs: 5_000, trackReachability: false });
-    if (!isObject(result) || result.status !== 'ok') return null;
+  async getCoachMode(signal?: AbortSignal): Promise<CoachMode | null> {
+    const result = await this.request('/health', { timeoutMs: 15_000, health: true, signal });
+    if (!isObject(result)) return null;
     if (result.coachMode === 'fixed' || result.coachMode === 'live' || result.coachMode === 'unavailable') {
       return result.coachMode;
     }
@@ -192,8 +234,8 @@ export class FitnessApi {
     return null;
   }
 
-  async requestSms(phone: string): Promise<SmsChallenge> {
-    const result = await this.request('/auth/sms', { method: 'POST', body: { phone } });
+  async requestSms(phone: string, intent?: AuthIntent): Promise<SmsChallenge> {
+    const result = await this.request('/auth/sms', { method: 'POST', body: { phone, ...(intent ? { intent } : {}) } });
     if (!isObject(result) || typeof result.requestId !== 'string' || typeof result.expiresIn !== 'number') {
       throw invalidResponse();
     }
@@ -204,8 +246,10 @@ export class FitnessApi {
     };
   }
 
-  async verifySms(phone: string, requestId: string, code: string): Promise<Session> {
-    const result = await this.request('/auth/verify', { method: 'POST', body: { phone, requestId, code } });
+  async verifySms(phone: string, requestId: string, code: string, intent?: AuthIntent, retryKey?: string): Promise<Session> {
+    const result = await this.request('/auth/verify', {
+      method: 'POST', body: { phone, requestId, code, ...(intent ? { intent } : {}), ...(retryKey ? { retryKey } : {}) },
+    });
     if (!isObject(result) || typeof result.token !== 'string' || !result.token ||
       typeof result.userId !== 'string' || !result.userId || typeof result.phone !== 'string') {
       throw invalidResponse();
@@ -216,30 +260,43 @@ export class FitnessApi {
   async logout(session: Session): Promise<void> {
     await this.request('/auth/logout', {
       method: 'POST', auth: { session, signal: new AbortController().signal }, timeoutMs: 8_000,
+      trackReachability: false,
     });
   }
 
-  async records(auth: RequestSession): Promise<CloudRecord[]> {
-    const result = await this.request('/records', { auth });
-    if (!isObject(result) || !Array.isArray(result.records)) throw invalidResponse();
-    return result.records.map(decodeRecord);
+  async sendFeedback(auth: RequestSession, report: FeedbackReport): Promise<FeedbackReceipt> {
+    const result = await this.request('/feedback/reports', { method: 'POST', auth, body: report, timeoutMs: 12_000 });
+    if (!isObject(result) || result.reportId !== report.reportId || typeof result.receivedAt !== 'string'
+      || !Number.isFinite(Date.parse(result.receivedAt))) throw invalidResponse();
+    return { reportId: report.reportId, receivedAt: result.receivedAt };
   }
 
-  async sync(auth: RequestSession, mutations: Mutation[]): Promise<MutationResult[]> {
-    const result = await this.request('/sync', { method: 'POST', auth, body: { mutations } });
+  async records(auth: RequestSession): Promise<RecordSnapshot> {
+    const result = await this.request('/records?includeCoach=true&includeRuns=true', { auth });
+    if (!isObject(result) || !Array.isArray(result.records)) throw invalidResponse();
+    return { records: result.records.map(decodeRecord), reset: decodeReset(result), runSync: result.runSync === true };
+  }
+
+  async sync(auth: RequestSession, mutations: Mutation[], resetGeneration?: number): Promise<SyncReceipt> {
+    const result = await this.request('/sync', {
+      method: 'POST', auth, body: { mutations, ...(resetGeneration !== undefined ? { resetGeneration } : {}) },
+    });
     if (!isObject(result) || !Array.isArray(result.results) || result.results.length !== mutations.length) {
       throw invalidResponse();
     }
     const sent = new Map(mutations.map((item) => [item.operationId, item]));
-    return result.results.map((item: unknown) => {
+    const reset = decodeReset(result);
+    const results = result.results.map((item: unknown): MutationResult => {
       if (!isObject(item) || typeof item.operationId !== 'string' ||
-        (item.status !== 'applied' && item.status !== 'conflict')) throw invalidResponse();
+        (item.status !== 'applied' && item.status !== 'conflict' && item.status !== 'reset') ||
+        (item.status === 'reset' && !reset?.generation)) throw invalidResponse();
       const mutation = sent.get(item.operationId);
       const record = decodeRecord(item.record);
       if (!mutation || record.id !== mutation.id || record.kind !== mutation.kind) throw invalidResponse();
       sent.delete(item.operationId);
       return { operationId: item.operationId, status: item.status, record };
     });
+    return { results, reset };
   }
 
   async createShare(auth: RequestSession, planId: string): Promise<string> {
@@ -249,10 +306,12 @@ export class FitnessApi {
   }
 
   async previewShare(auth: RequestSession, code: string): Promise<PlanTemplate> {
-    const result = await this.request(`/shares/${encodeURIComponent(code)}`, { auth });
-    if (!isObject(result) || !isObject(result.template) || typeof result.template.name !== 'string' ||
-      !Array.isArray(result.template.days)) throw invalidResponse();
-    return { name: result.template.name, days: result.template.days };
+    const result = await this.request(`/shares/${encodeURIComponent(code)}`, {
+      auth, headers: { 'X-Fitness-Plan-Features': 'course-v1' },
+    });
+    const template = isObject(result) && parsePlanTemplate(result.template);
+    if (!template) throw invalidResponse();
+    return template;
   }
 
   async wallet(auth: RequestSession): Promise<Wallet> {
@@ -303,9 +362,12 @@ export class FitnessApi {
     return order;
   }
 
-  async runAI<T>(auth: RequestSession, taskId: string, kind: AiKind, tier: AiTier, input: object): Promise<AiResult<T>> {
+  async runAI<T>(auth: RequestSession, taskId: string, kind: AiKind, tier: AiTier, input: object,
+    lookupOnly = false, resetGeneration?: number): Promise<AiResult<T>> {
     const result = await this.request('/ai/tasks', {
-      method: 'POST', auth, body: { taskId, kind, tier, input }, timeoutMs: 90_000,
+      method: 'POST', auth, body: {
+        taskId, kind, tier, input, ...(resetGeneration !== undefined ? { resetGeneration } : {}), ...(lookupOnly ? { lookupOnly } : {}),
+      }, timeoutMs: 90_000,
     });
     if (!isObject(result) || !isObject(result.output) || typeof result.costCny !== 'number' ||
       !Number.isFinite(result.costCny)) throw invalidResponse();

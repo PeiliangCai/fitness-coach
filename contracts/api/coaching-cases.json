@@ -18,6 +18,19 @@
     "recovery": "通常工作组之间休息 120 秒",
     "availability": "每周一和周五训练，每次最多 45 分钟，其余日走路或休息。"
   },
+  "planAbilityComparison": {
+    "input": {
+      "goal": "增肌，优先安排全身抗阻训练",
+      "equipment": "杠铃、平板卧推凳、哑铃、深蹲架和安全杆。最小杠铃片每侧 1.25 kg。没有拉力器、腿举机和保护员。",
+      "availability": "每周一和周五训练，每次最多 45 分钟，其余日走路或休息。",
+      "planRequest": "请制定一周训练计划。安排一种适合我现阶段的推类动作和至少一种其他基础动作，说明各自怎样定起始负荷。"
+    },
+    "ability": {
+      "beginner": {"level": "beginner"},
+      "regular": {"level": "regular", "recentPerformance": "最近杠铃卧推 42.5 公斤，3 组各 10 次，组间休息 120 秒，动作稳定且还有余力。"},
+      "returning": {"level": "returning", "needsReassessment": true}
+    }
+  },
   "workouts": [
     {
       "id": "bench-1123", "date": "2026-11-23", "title": "上肢训练", "status": "complete",

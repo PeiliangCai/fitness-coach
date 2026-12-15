@@ -1,4 +1,6 @@
-export const recordKinds = ['profile', 'measurement', 'plan', 'workout', 'meal'] as const;
+import type { AiFailure } from './aiFeedback';
+
+export const recordKinds = ['profile', 'measurement', 'plan', 'workout', 'meal', 'coach', 'run'] as const;
 export type RecordKind = typeof recordKinds[number];
 
 export interface Session {
@@ -6,6 +8,8 @@ export interface Session {
   userId: string;
   phone: string;
 }
+
+export type AuthIntent = 'login' | 'register';
 
 export interface SmsChallenge {
   requestId: string;
@@ -34,14 +38,31 @@ export interface Mutation {
 
 export interface MutationResult {
   operationId: string;
-  status: 'applied' | 'conflict';
+  status: 'applied' | 'conflict' | 'reset';
   record: CloudRecord;
+}
+
+export interface RecordReset {
+  generation: number;
+  cutoff: string | null;
+}
+
+export interface RecordSnapshot {
+  records: CloudRecord[];
+  reset?: RecordReset;
+  runSync?: boolean;
+}
+
+export interface SyncReceipt {
+  results: MutationResult[];
+  reset?: RecordReset;
 }
 
 export interface RecordChange {
   kind: RecordKind;
   id: string;
   data: object;
+  expected?: object;
 }
 
 export interface RecordConflict {
@@ -62,15 +83,49 @@ export interface PlanExercise {
   progression: string;
 }
 
+export type CourseSide = 'left' | 'right' | 'both';
+
+export type CourseActionStep = {
+  id: string;
+  name: string;
+  catalogId?: string;
+  side?: CourseSide;
+  weightKg?: number | null;
+} & (
+  | { kind: 'reps'; reps: number }
+  | { kind: 'duration'; seconds: number }
+  | { kind: 'open' }
+);
+
+export interface CourseRestStep {
+  id: string;
+  kind: 'rest';
+  seconds: number;
+}
+
+export type CourseStep = CourseActionStep | CourseRestStep;
+
+export interface CourseSection {
+  id: string;
+  title: string;
+  steps: CourseStep[];
+}
+
+export interface CoursePlan {
+  sections: CourseSection[];
+}
+
 export interface PlanDay {
   title: string;
   type: 'train' | 'rest';
   exercises: PlanExercise[];
+  course?: CoursePlan;
 }
 
 export interface PlanTemplate {
   name: string;
   days: PlanDay[];
+  repeatCount?: number;
 }
 
 export interface MealRow {
@@ -83,6 +138,18 @@ export interface MealInput {
   date: string;
   mealType: string;
   rows: MealRow[];
+}
+
+export type MealDetailKind = 'portion' | 'ingredients' | 'preparation';
+
+export interface MealDetailAnswer {
+  rowIndex: number;
+  kind: MealDetailKind;
+  answer: string;
+}
+
+export interface MealConfirmation {
+  details: MealDetailAnswer[];
 }
 
 export type MealRanges = Record<'kcal' | 'protein' | 'carbs' | 'fat', [number, number]>;
@@ -101,10 +168,15 @@ export interface MealEstimate {
 
 export interface MealData extends MealInput {
   revision: number;
-  status: 'pending' | 'estimated' | 'needs_answers' | 'quota' | 'error';
+  status: 'awaiting_confirmation' | 'confirmed_pending' | 'confirmed_quota' | 'pending' | 'estimated' | 'needs_answers' | 'quota' | 'error';
+  reviewDetails?: MealDetailAnswer[];
+  confirmation?: MealConfirmation;
+  legacyEstimationAuthorized?: true;
   estimate?: MealEstimate;
   answers?: Record<string, string>;
   error?: string;
+  errorMessage?: string;
+  estimationFailure?: AiFailure;
 }
 
 export interface Wallet {
@@ -153,7 +225,7 @@ export interface WechatOrder {
   payment?: WechatPayment;
 }
 
-export type AiKind = 'plan' | 'review' | 'nutrition' | 'meal';
+export type AiKind = 'plan' | 'review' | 'nutrition' | 'meal' | 'chat' | 'plan_import';
 export type AiTier = 'basic' | 'premium';
 export type CoachMode = 'fixed' | 'live' | 'unavailable';
 

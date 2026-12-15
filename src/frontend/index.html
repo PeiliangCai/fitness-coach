@@ -3,9 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light" />
-    <title>训练搭档</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F4ED" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#211E1B" />
+    <title>修身录</title>
+    <link rel="icon" type="image/png" href="/src/assets/brand/app-icon.png" />
     <style>
+      :root { color-scheme: light dark; background: var(--canvas, #F7F4ED); }
+      @media (prefers-color-scheme: dark) {
+        :root { background: var(--canvas, #211E1B); }
+      }
+      #brand-launch, #startup-recovery {
+        background: #211E1B;
+      }
       #brand-launch {
         position: fixed;
         inset: 0;
@@ -14,15 +24,16 @@
         place-items: center;
         overflow: hidden;
         pointer-events: none;
-        background: #0b2018;
-        animation: launch-expire 0s 1.55s forwards;
+        animation: launch-expire 0s 1.95s forwards;
       }
-      #brand-launch[data-moving] {
-        animation: launch-motion-expire 0s 1.1s forwards;
-      }
-      #brand-launch > * {
-        display: block;
+      .brand-launch-art {
+        position: relative;
         width: min(288px, 100vw, 100vh);
+        isolation: isolate;
+      }
+      .brand-launch-art img {
+        display: block;
+        width: 100%;
         height: auto;
       }
       #startup-recovery {
@@ -34,11 +45,10 @@
         gap: 12px;
         padding: 24px;
         visibility: hidden;
-        background: #0b2018;
-        color: #f5f8ef;
+        color: #F7F4ED;
         text-align: center;
         font-family: system-ui, sans-serif;
-        animation: launch-show-recovery 0s 1.55s forwards;
+        animation: launch-show-recovery 0s 1.95s forwards;
       }
       #startup-recovery h1 {
         margin: 0;
@@ -47,14 +57,11 @@
       #startup-recovery a {
         display: grid;
         place-items: center;
-        min-height: 44px;
+        min-height: 48px;
         padding-inline: 16px;
-        color: #dff493;
+        color: #FF9C76;
       }
       @keyframes launch-expire {
-        to { visibility: hidden; }
-      }
-      @keyframes launch-motion-expire {
         to { visibility: hidden; }
       }
       @keyframes launch-show-recovery {
@@ -64,11 +71,14 @@
   </head>
   <body>
     <div id="brand-launch" aria-hidden="true">
-      <img src="/src/launch/first-frame.png?inline" width="288" height="288" alt="" draggable="false" />
+      <div class="brand-launch-art">
+        <img src="/src/launch/first-frame.webp?inline" width="288" height="288" alt="" draggable="false" />
+        <span class="brand-launch-stroke"></span>
+      </div>
     </div>
     <div id="app">
       <main id="startup-recovery">
-        <h1>训练搭档未能打开</h1>
+        <h1>修身录未能打开</h1>
         <a href="">重新加载</a>
       </main>
     </div>

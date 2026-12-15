@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { aiFailure, aiFailureText, mealFailure } from '../src/core/aiFeedback';
 import { ApiError, FitnessApi } from '../src/core/api';
 import type { RequestSession } from '../src/core/api';
 import { createClient, newId } from '../src/core/client';
-import type { AiResult, CloudRecord, MealData, Mutation, MutationResult, Session } from '../src/core/types';
+import type { AiResult, CloudRecord, MealData, Mutation, MutationResult, RecordSnapshot, Session, SyncReceipt } from '../src/core/types';
 import { AccountStore } from '../src/storage/account-store';
 
 const phoneA = '+8613800000000';
@@ -17,6 +18,8 @@ class FixtureApi extends FitnessApi {
   loseSyncReply = false;
   loseAiReply = false;
   aiAttempts: string[] = [];
+  aiLookups: string[] = [];
+  aiInputs: object[] = [];
   charges = new Map<string, AiResult>();
   holdRecords?: { userId: string; started: () => void; release: Promise<void> };
 
@@ -26,7 +29,7 @@ class FixtureApi extends FitnessApi {
 
   override async logout(): Promise<void> {}
 
-  override async records(auth: RequestSession): Promise<CloudRecord[]> {
+  override async records(auth: RequestSession): Promise<RecordSnapshot> {
     const userId = auth.session.userId;
     const hold = this.holdRecords;
     if (hold?.userId === userId) {
@@ -34,10 +37,10 @@ class FixtureApi extends FitnessApi {
       await hold.release;
     }
     const records = [...this.remote].filter(([key]) => key.startsWith(`${userId}/`)).map(([, record]) => record);
-    return structuredClone(records);
+    return { records: structuredClone(records) };
   }
 
-  override async sync(auth: RequestSession, mutations: Mutation[]): Promise<MutationResult[]> {
+  override async sync(auth: RequestSession, mutations: Mutation[]): Promise<SyncReceipt> {
     const userId = auth.session.userId;
     this.mutations.push(...structuredClone(mutations));
     const results = mutations.map((mutation) => {
@@ -61,7 +64,7 @@ class FixtureApi extends FitnessApi {
       this.loseSyncReply = false;
       throw new ApiError('NETWORK_ERROR', '模拟同步回执丢失', 0, true);
     }
-    return structuredClone(results);
+    return { results: structuredClone(results) };
   }
 
   override async wallet(auth: RequestSession) {
@@ -69,14 +72,20 @@ class FixtureApi extends FitnessApi {
     return { giftCny: 10 - charged, paidCny: 0, autoPaidMeals: false };
   }
 
-  override async runAI<T>(auth: RequestSession, taskId: string, kind: string, _tier: string, input: object): Promise<AiResult<T>> {
+  override async runAI<T>(auth: RequestSession, taskId: string, kind: string, _tier: string, input: object, lookupOnly = false): Promise<AiResult<T>> {
     assert.equal(kind, 'meal');
-    this.aiAttempts.push(taskId);
     const key = `${auth.session.userId}/${taskId}`;
     let result = this.charges.get(key);
+    if (lookupOnly) {
+      this.aiLookups.push(taskId);
+      if (!result) throw new ApiError('AI_TASK_NOT_FOUND', '任务不存在', 404);
+      return { ...structuredClone(result), wallet: await this.wallet(auth) } as AiResult<T>;
+    }
+    this.aiAttempts.push(taskId);
+    this.aiInputs.push(structuredClone(input));
     if (!result) {
       const wallet = await this.wallet(auth);
-      const hasAnswers = 'answers' in input;
+      const hasAnswers = 'answers' in input || 'confirmation' in input;
       result = {
         output: {
           ranges: { kcal: [60, 90], protein: [2, 3], carbs: [8, 14], fat: [1, 2] },
@@ -98,6 +107,97 @@ class FixtureApi extends FitnessApi {
 
 const measurement = (weightKg: number) => ({ date: '2026-12-01', weightKg });
 const meal = { date: '2026-12-01', mealType: 'lunch', rows: [{ food: '无糖豆浆', amount: '半瓶', note: '500 毫升装' }] };
+
+test('旧估餐终态用新修订重试，保留原话和答案，只结算成功的一次', async () => {
+  const api = new FixtureApi();
+  const view = createClient({ api, store: new AccountStore(newId()), background: false });
+  await view.verifySms(phoneA, 'challenge', '000000');
+  await view.save('profile', 'main', { aiConsent: true });
+  const previous = {
+    ...meal, revision: 7, status: 'error' as const, answers: { amount: '平勺' },
+    estimationTaskId: 'old-task', errorMessage: '模型结果格式不完整，额度已释放。'
+  };
+  await view.save('meal', 'old-lunch', previous);
+  await view.sync();
+
+  const failed = mealFailure(view.get<MealData>('meal', 'old-lunch')!.data);
+  assert.equal(failed.reason, 'released');
+  assert.doesNotMatch(aiFailureText(failed, 'meal'), /模型|额度已释放/);
+  await view.retryMeal('old-lunch');
+  const pending = view.get<MealData & { estimationTaskId?: string }>('meal', 'old-lunch')!.data;
+  assert.equal(pending.revision, 8);
+  assert.notEqual(pending.estimationTaskId, previous.estimationTaskId);
+  assert.equal(pending.errorMessage, undefined);
+  assert.deepEqual(pending.rows, previous.rows);
+  assert.deepEqual(pending.answers, previous.answers);
+
+  await view.sync();
+  await view.sync();
+  assert.equal(api.charges.size, 1);
+  assert.equal(view.get<MealData>('meal', 'old-lunch')?.data.status, 'estimated');
+  await view.dispose();
+});
+
+test('估餐尚待确认时保持任务号和修订，反馈只展示公开参考号', async () => {
+  const api = new FixtureApi();
+  const view = createClient({ api, store: new AccountStore(newId()), background: false });
+  await view.verifySms(phoneA, 'challenge', '000000');
+  const failure = aiFailure(new ApiError('AI_USAGE_PENDING', '上游账本与内部模型（排查号：ABCDEF123456）'));
+  assert.deepEqual(failure, { reason: 'checking', reference: 'ABCDEF123456' });
+  const previous = { ...meal, revision: 3, status: 'error', estimationTaskId: 'keep-task', estimationFailure: failure };
+  await view.save('meal', 'checking', previous);
+  await view.retryMeal('checking');
+  const current = view.get<MealData & { estimationTaskId: string }>('meal', 'checking')!.data;
+  assert.equal(current.revision, 3);
+  assert.equal(current.estimationTaskId, 'keep-task');
+  assert.doesNotMatch(aiFailureText(failure, 'meal'), /账本|模型/);
+  await view.dispose();
+});
+
+test('账号同步后，另一设备继续同一条教练消息只扣一次且其他账号不可读', async () => {
+  class CoachApi extends FixtureApi {
+    override async runAI<T>(auth: RequestSession, taskId: string, kind: string): Promise<AiResult<T>> {
+      assert.equal(kind, 'chat');
+      this.aiAttempts.push(taskId);
+      const key = auth.session.userId + '/' + taskId;
+      const result = this.charges.get(key) ?? {
+        output: { reply: '把训练顺延一天。', options: [] },
+        costCny: 0.02,
+        wallet: await this.wallet(auth),
+      };
+      if (!this.charges.has(key)) {
+        this.charges.set(key, result);
+        throw new ApiError('NETWORK_ERROR', '模拟回复失联', 0, true);
+      }
+      return result as AiResult<T>;
+    }
+  }
+  const api = new CoachApi();
+  const first = createClient({ api, store: new AccountStore(newId()), background: false });
+  const second = createClient({ api, store: new AccountStore(newId()), background: false });
+  const taskId = newId();
+  const messageRecordId = 'message-' + taskId;
+  const input = { message: '周三加班怎么办？', preferences: { availability: '每周 3 天' } };
+  const message = { id: taskId, role: 'user', content: input.message, request: { id: taskId, input } };
+  await first.verifySms(phoneA, 'challenge', '000000');
+  await first.save('profile', 'main', { aiConsent: true });
+  await first.saveMany([{ kind: 'coach', id: messageRecordId, data: { type: 'message', message } }], phoneA);
+  await assert.rejects(first.runAI('chat', 'basic', input, taskId, { userId: phoneA, messageRecordId }), { code: 'NETWORK_ERROR' });
+
+  await second.verifySms(phoneB, 'challenge', '000000');
+  await second.sync();
+  assert.deepEqual(second.list('coach'), []);
+  await assert.rejects(second.saveMany([{ kind: 'coach', id: messageRecordId, data: { message } }], phoneA), { name: 'Error' });
+  await second.signOut();
+  await second.verifySms(phoneA, 'challenge', '000000');
+  await second.sync();
+  assert.deepEqual(second.get('coach', messageRecordId)?.data, { type: 'message', message });
+  await second.runAI('chat', 'basic', input, taskId, { userId: phoneA, messageRecordId });
+  assert.deepEqual(api.aiAttempts, [taskId, taskId]);
+  assert.equal(api.charges.size, 1);
+  await first.dispose();
+  await second.dispose();
+});
 
 test('断网保存并重启后，丢失回执的操作保留标识和版本', async () => {
   const api = new FixtureApi();
@@ -190,39 +290,68 @@ test('不同设备编辑冲突可以保留本机修订，删除标记保持同�
   await view.dispose();
 });
 
-test('取得同意后补估餐食，回执丢失时续用同一个任务号和账单', async () => {
+test('离线仅保存的餐食在重开、同步和授权后均待核对，显式确认后用同一任务号恢复账单', async () => {
   const api = new FixtureApi();
   const database = newId();
-  const view = createClient({ api, store: new AccountStore(database), background: false });
+  const view = createClient({ api, store: new AccountStore(database), background: false, online: () => false });
   await view.verifySms(phoneA, 'challenge', '000000');
-  await view.saveMeal('lunch', meal);
+  await view.saveMeal('lunch', meal, [], { draftId: 'saved-draft', userId: phoneA });
   await view.sync();
-  assert.equal(view.get<MealData>('meal', 'lunch')?.data.status, 'pending');
+  assert.equal(view.get<MealData>('meal', 'lunch')?.data.status, 'awaiting_confirmation');
   assert.equal(api.aiAttempts.length, 0);
-  await assert.rejects(view.runAI('plan', 'basic', {}), { code: 'AI_CONSENT_REQUIRED' });
-
-  await view.save('profile', 'main', { aiConsent: true });
-  api.loseAiReply = true;
-  await view.sync();
-  assert.equal(api.charges.size, 1);
-  assert.equal(view.get<MealData>('meal', 'lunch')?.data.status, 'pending');
   await view.dispose();
+
+  const online = createClient({ api, store: new AccountStore(database), background: false });
+  await online.sync();
+  assert.equal(online.state.savedMealDrafts.get('lunch'), 'saved-draft');
+  await assert.rejects(online.runAI('plan', 'basic', {}), { code: 'AI_CONSENT_REQUIRED' });
+  await online.save('profile', 'main', { aiConsent: true });
+  await online.sync();
+  assert.equal(online.get<MealData>('meal', 'lunch')?.data.status, 'awaiting_confirmation');
+  assert.equal(api.aiAttempts.length + api.aiLookups.length, 0);
+  const confirmation = { details: [] };
+  const context = { expectedRevision: 1, draftId: 'confirmed-draft', userId: phoneA };
+  await Promise.all([online.confirmMeal('lunch', meal, confirmation, context), online.confirmMeal('lunch', meal, confirmation, context)]);
+  api.loseAiReply = true;
+  await online.sync();
+  assert.equal(api.charges.size, 1);
+  assert.deepEqual(api.aiInputs[0], { mealId: 'lunch', revision: 2, mealType: meal.mealType, rows: meal.rows, confirmation });
+  assert.equal(online.get<MealData>('meal', 'lunch')?.data.status, 'confirmed_pending');
+  await online.dispose();
 
   const recovered = createClient({ api, store: new AccountStore(database), background: false });
   await recovered.sync();
+  assert.equal(recovered.state.savedMealDrafts.get('lunch'), 'confirmed-draft');
   assert.equal(api.aiAttempts[1], api.aiAttempts[0]);
   assert.equal(api.charges.size, 1);
-  assert.equal(recovered.get<MealData>('meal', 'lunch')?.data.status, 'needs_answers');
-  await recovered.answerMeal('lunch', { amount: '平勺' });
-  await recovered.sync();
   const finished = recovered.get<MealData>('meal', 'lunch')?.data;
   assert.equal(finished?.revision, 2);
   assert.equal(finished?.status, 'estimated');
-  assert.equal(api.charges.size, 2);
+  assert.deepEqual(finished.estimate?.questions, []);
   await recovered.save('profile', 'main', { aiConsent: false });
-  await recovered.saveMeal('another', meal);
+  await recovered.confirmMeal('another', meal, confirmation);
   await recovered.sync();
-  assert.equal(recovered.get<MealData>('meal', 'another')?.data.status, 'pending');
-  assert.equal(api.aiAttempts.length, 3);
+  assert.equal(recovered.get<MealData>('meal', 'another')?.data.status, 'confirmed_pending');
+  assert.equal(api.aiAttempts.length, 2);
+  await recovered.dispose();
+});
+
+test('升级只查询旧待处理任务，保留已发出的结果与原先的澄清流程', async () => {
+  const api = new FixtureApi();
+  const recovered = createClient({ api, store: new AccountStore(newId()), background: false });
+  const session = await recovered.verifySms(phoneA, 'challenge', '000000');
+  await recovered.save('profile', 'main', { aiConsent: true });
+  await recovered.save('meal', 'legacy-local', { ...meal, revision: 1, status: 'pending', estimationTaskId: 'never-sent' });
+  await recovered.save('meal', 'legacy-sent', { ...meal, revision: 1, status: 'pending', estimationTaskId: 'already-sent' });
+  await api.runAI({ session, signal: new AbortController().signal }, 'already-sent', 'meal', 'basic', { ...meal, mealId: 'legacy-sent', revision: 1 });
+  await recovered.sync();
+  assert.equal(recovered.get<MealData>('meal', 'legacy-local')?.data.status, 'awaiting_confirmation');
+  assert.equal(recovered.get<MealData>('meal', 'legacy-sent')?.data.status, 'needs_answers');
+  assert.deepEqual(api.aiLookups.sort(), ['already-sent', 'never-sent']);
+  assert.deepEqual(api.aiAttempts, ['already-sent']);
+  await recovered.answerMeal('legacy-sent', { amount: '平勺' });
+  await recovered.sync();
+  assert.equal(recovered.get<MealData>('meal', 'legacy-sent')?.data.status, 'estimated');
+  assert.equal(api.charges.size, 2);
   await recovered.dispose();
 });

@@ -23,6 +23,9 @@ export default defineConfig(({ mode }) => {
         }];
       },
     }],
+    define: {
+      'import.meta.env.VITE_FEEDBACK_PAGE_VERSION': JSON.stringify(env.VITE_FEEDBACK_PAGE_VERSION ?? '38'),
+    },
     build: { target: ['chrome111', 'edge111', 'firefox114', 'safari15', 'ios15'] },
     server: { proxy },
     preview: { proxy },

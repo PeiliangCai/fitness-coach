@@ -1,0 +1,152 @@
+编号	部位	动作	器械	示意一	示意二	别名	统计部位	动作要点	候选搜索词	姿势标签
+0042	胸	杠铃卧推	杠铃、平板凳	/images/exercises/0042-a.webp	/images/exercises/0042-b.webp	卧推、平板杠铃卧推、杠铃平板卧推、Barbell Bench Press、Flat Barbell Bench Press、Bench Press
+0043	胸	上斜杠铃卧推	杠铃、上斜凳	/images/exercises/0043-a.webp	/images/exercises/0043-b.webp	杠铃上斜卧推、上斜杠铃推胸、Incline Barbell Bench Press
+0051	胸	下斜杠铃卧推	杠铃、下斜凳	/images/exercises/0051-a.webp	/images/exercises/0051-b.webp	杠铃下斜卧推、Decline Barbell Bench Press
+0055	胸	哑铃卧推	哑铃、平板凳	/images/exercises/0055-a.webp	/images/exercises/0055-b.webp	平板哑铃卧推、哑铃平板卧推、哑铃平板推胸、Dumbbell Bench Press、Flat Dumbbell Bench Press
+0080	胸	上斜哑铃卧推	哑铃、上斜凳	/images/exercises/0080-a.webp	/images/exercises/0080-b.webp	哑铃上斜卧推、上斜哑铃推胸、哑铃上斜推胸、Incline Dumbbell Bench Press、Incline Dumbbell Press
+0066	胸	坐姿器械推胸	推胸机	/images/exercises/0066-a.webp	/images/exercises/0066-b.webp	坐姿推胸、坐姿胸推、器械坐姿推胸、固定器械推胸、Seated Chest Press、Machine Chest Press、坐姿器械卧推、器械卧推、Machine Bench Press
+0078	胸	史密斯卧推	史密斯机、平板凳	/images/exercises/0078-a.webp	/images/exercises/0078-b.webp	史密斯平板卧推、史密斯机卧推、Smith Machine Bench Press
+0081	胸	史密斯上斜卧推	史密斯机、上斜凳	/images/exercises/0081-a.webp	/images/exercises/0081-b.webp	上斜史密斯卧推、史密斯机上斜卧推、Incline Smith Machine Bench Press
+0077	胸	俯卧撑	徒手	/images/exercises/0077-a.webp	/images/exercises/0077-b.webp	伏地挺身、掌上压、标准俯卧撑、Push Up、Bodyweight Push Up、Push Ups
+local-knee-push-up	胸	跪姿俯卧撑	徒手	/images/exercises/original/knee-push-up-a.webp	/images/exercises/original/knee-push-up-b.webp	屈膝俯卧撑、膝盖俯卧撑、Knee Push Up				双膝和双手支撑、屈肘缓慢下放
+0054	胸	前倾双杠臂屈伸	双杠	/images/exercises/0054-a.webp	/images/exercises/0054-b.webp	胸式双杠臂屈伸、双杠臂屈伸（练胸）、Chest Dip、Chest Dips
+0056	胸	平板哑铃飞鸟	哑铃、平板凳	/images/exercises/0056-a.webp	/images/exercises/0056-b.webp	平板飞鸟、哑铃平板飞鸟、哑铃飞鸟、Dumbbell Fly、Flat Dumbbell Fly
+0062	胸	上斜哑铃飞鸟	哑铃、上斜凳	/images/exercises/0062-a.webp	/images/exercises/0062-b.webp	哑铃上斜飞鸟、Incline Dumbbell Fly
+0048	胸	绳索夹胸	双滑轮拉力器	/images/exercises/0048-a.webp	/images/exercises/0048-b.webp	拉力器夹胸、绳索飞鸟、龙门架夹胸、站姿绳索夹胸、Cable Crossover、Cable Fly
+0050	胸	弹力带夹胸	弹力带	/images/exercises/0050-a.webp	/images/exercises/0050-b.webp	弹力带飞鸟、弹力带站姿飞鸟、Resistance Band Chest Fly
+local-pec-deck-fly	胸	蝴蝶机夹胸	蝴蝶机			器械夹胸、坐姿夹胸、蝴蝶机飞鸟、蝴蝶夹胸、Pec Deck Fly、Machine Chest Fly
+0018	肩	哑铃侧平举	哑铃	/images/exercises/0018-a.webp	/images/exercises/0018-b.webp	侧平举、哑铃侧举、哑铃侧抬、站姿哑铃侧平举、Dumbbell Lateral Raise、Dumbbell Lateral Raises
+local-cable-lateral-raise	肩	单臂绳索侧平举	低位滑轮、单手柄			绳索单臂侧平举、拉力器单臂侧平举、单手绳索侧平举、龙门架单臂侧平举、绳索侧平举、Single Arm Cable Lateral Raise、Cable Lateral Raise、单侧绳索侧平举、绳索单侧侧平举
+local-machine-lateral-raise	肩	器械侧平举	侧平举机			坐姿器械侧平举、侧平举机、Machine Lateral Raise
+0033	肩	哑铃前平举	哑铃	/images/exercises/0033-a.webp	/images/exercises/0033-b.webp	哑铃前举、站姿哑铃前平举、Dumbbell Front Raise
+0004	肩	坐姿杠铃推举	杠铃、凳	/images/exercises/0004-a.webp	/images/exercises/0004-b.webp	坐姿杠铃推肩、坐姿杠铃肩推、坐姿颈前推举、Seated Barbell Shoulder Press、Seated Military Press
+local-barbell-overhead-press	肩	站姿杠铃推举	杠铃			杠铃推举、站姿杠铃推肩、站姿杠铃肩推、杠铃过头推举、站姿实力推、实力推举、Barbell Overhead Press、Standing Barbell Shoulder Press、OHP
+local-dumbbell-shoulder-press	肩	坐姿哑铃推举	哑铃、靠背凳	/images/exercises/original/seated-dumbbell-press-a.webp	/images/exercises/original/seated-dumbbell-press-b.webp	坐姿哑铃推肩、坐姿哑铃肩推、坐姿哑铃肩上推举、哑铃坐姿推肩、哑铃坐姿推举、Seated Dumbbell Shoulder Press、Seated Dumbbell Press、哑铃推举（坐姿）、哑铃推肩（坐姿）				哑铃置于肩侧、向上推举
+local-standing-dumbbell-press	肩	站姿哑铃推举	哑铃	/images/exercises/original/standing-dumbbell-press-a.webp	/images/exercises/original/standing-dumbbell-press-b.webp	站姿哑铃肩推、站姿哑铃推肩、Standing Dumbbell Shoulder Press				哑铃置于肩侧、向上推举
+local-machine-shoulder-press	肩	坐姿器械推肩	推肩机			器械推肩、器械肩推、固定器械推肩、推肩机、Machine Shoulder Press、Seated Machine Shoulder Press
+0038	肩	单臂哑铃推举	哑铃	/images/exercises/0038-a.webp	/images/exercises/0038-b.webp	单手哑铃推举、单臂哑铃推肩、单手哑铃肩推、Single Arm Dumbbell Shoulder Press
+local-arnold-press	肩	坐姿哑铃阿诺德推举	哑铃、靠背凳			坐姿阿诺德推举、坐姿阿诺德推肩、Seated Arnold Press、Seated Dumbbell Arnold Press
+local-standing-arnold-press	肩	站姿哑铃阿诺德推举	哑铃			哑铃组合推举、站姿哑铃组合推举、站姿阿诺德推举、站姿阿诺德推肩、Standing Arnold Press、Standing Dumbbell Arnold Press
+local-cable-face-pull	肩	绳索面拉	高位滑轮、绳把			面拉、绳索拉脸、拉力器面拉、龙门架面拉、Face Pull、Cable Face Pull、Face Pulls
+local-dumbbell-rear-delt-fly	肩	俯身哑铃反向飞鸟	哑铃			哑铃俯身反向飞鸟、俯身反向哑铃飞鸟、俯身哑铃飞鸟、俯身哑铃侧平举、Bent Over Dumbbell Reverse Fly、Dumbbell Rear Delt Fly
+0017	肩	单臂俯身绳索反向飞鸟	低位滑轮、单手柄	/images/exercises/0017-a.webp	/images/exercises/0017-b.webp	俯身单臂绳索反向飞鸟、单臂绳索俯身反向飞鸟、Single Arm Bent Over Cable Rear Delt Fly
+0020	肩	弹力带反向飞鸟	弹力带	/images/exercises/0020-a.webp	/images/exercises/0020-b.webp	弹力带反向展肩
+local-band-pull-apart	肩	弹力带水平拉开	弹力带			弹力带拉开、弹力带水平拉伸、Band Pull Apart
+local-reverse-pec-deck	肩	反向蝴蝶机飞鸟	蝴蝶机			反向蝴蝶机夹胸、蝴蝶机反向飞鸟、蝴蝶机反向夹胸、器械反向飞鸟、反向夹胸、Reverse Pec Deck、Reverse Machine Fly
+0087	背	引体向上	单杠	/images/exercises/0087-a.webp	/images/exercises/0087-b.webp	引体、正握引体向上、正手引体向上、正握引体、Pull Up、Overhand Pull Up、Pull Ups
+local-chin-up	背	反握引体向上	单杠			反握引体、反手引体向上、反手引体、Chin Up、Chin Ups
+local-neutral-grip-pull-up	背	对握引体向上	对握单杠			中立握引体向上、对握引体、窄对握引体向上、Neutral Grip Pull Up
+0086	背	反向划船	单杠	/images/exercises/0086-a.webp	/images/exercises/0086-b.webp	自重划船、澳式引体、仰卧划船、Inverted Row、Bodyweight Row
+0025	背	坐姿绳索划船	低位滑轮	/images/exercises/0025-a.webp	/images/exercises/0025-b.webp	坐姿拉力器划船、坐姿低位绳索划船、低位绳索划船、绳索坐姿划船、坐姿滑轮划船、坐姿拉索划船、Seated Cable Row、Low Cable Row
+0029	背	T 杠划船	T 杠划船器	/images/exercises/0029-a.webp	/images/exercises/0029-b.webp	T 杆划船、T 型杠划船、T 型杆划船、T Bar Row
+local-barbell-row	背	俯身杠铃划船	杠铃			杠铃划船、杠铃俯身划船、正握杠铃划船、正握俯身杠铃划船、Bent Over Barbell Row、Barbell Row
+0026	背	反握俯身杠铃划船	杠铃	/images/exercises/0026-a.webp	/images/exercises/0026-b.webp	反握杠铃划船、反手杠铃划船、杠铃反握划船、Underhand Barbell Row、Reverse Grip Barbell Row
+local-one-arm-dumbbell-row	背	单臂哑铃划船	哑铃、平板凳			单手哑铃划船、单臂哑铃俯身划船、单臂俯身哑铃划船、俯身单臂哑铃划船、哑铃单臂划船、哑铃单手划船、One Arm Dumbbell Row、Single Arm Dumbbell Row
+local-dumbbell-row	背	俯身双哑铃划船	哑铃			双臂哑铃划船、俯身双臂哑铃划船、俯身双手哑铃划船、Two Arm Bent Over Dumbbell Row
+local-chest-supported-dumbbell-row	背	胸托哑铃划船	哑铃、上斜凳			胸靠哑铃划船、上斜凳哑铃划船、俯卧哑铃划船、俯卧上斜哑铃划船、Chest Supported Dumbbell Row、Incline Dumbbell Row、哑铃胸托划船
+local-seated-machine-row	背	坐姿器械划船	坐姿划船器械			器械划船、器械坐姿划船、坐姿固定器械划船、Seated Machine Row、Machine Row
+local-wide-lat-pulldown	背	宽握高位下拉	高位滑轮、宽握横杆			高位下拉（宽握）、正握宽距高位下拉、宽距高位下拉、宽握高位下拉（正握）、Wide Grip Lat Pulldown、宽握下拉、高位下拉（宽握正握）
+0096	背	V 把高位下拉	高位滑轮、V 把	/images/exercises/0096-a.webp	/images/exercises/0096-b.webp	V 把下拉、V 杆高位下拉、V 握把高位下拉、对握高位下拉、窄对握高位下拉、V Bar Lat Pulldown、Close Grip Neutral Lat Pulldown
+0093	背	反握高位下拉	高位滑轮、横杆	/images/exercises/0093-a.webp	/images/exercises/0093-b.webp	反手高位下拉、反握下拉、窄距反握高位下拉、Reverse Grip Lat Pulldown、Underhand Lat Pulldown
+0092	背	直臂下拉	高位滑轮、横杆	/images/exercises/0092-a.webp	/images/exercises/0092-b.webp	直臂拉力器下拉、直臂高位下拉、直杆直臂下拉、Straight Arm Pulldown、直臂下压、绳索直臂下压、Straight Arm Pushdown
+0103	背	山羊挺身	罗马椅	/images/exercises/0103-a.webp	/images/exercises/0103-b.webp	罗马椅背伸、Back Extension、Hyperextension
+0005	背	哑铃耸肩	哑铃	/images/exercises/0005-a.webp	/images/exercises/0005-b.webp	站姿哑铃耸肩、Dumbbell Shrug
+0122	腿	杠铃深蹲	杠铃、深蹲架	/images/exercises/0122-a.webp	/images/exercises/0122-b.webp	杠铃后蹲、杠铃后背深蹲、杠铃背蹲、杠铃颈后深蹲、Barbell Back Squat、Barbell Squat
+0138	腿	杠铃前蹲	杠铃、深蹲架	/images/exercises/0138-a.webp	/images/exercises/0138-b.webp	杠铃前深蹲、杠铃颈前深蹲、颈前杠铃深蹲、Front Squat、Barbell Front Squat
+0124	腿	史密斯深蹲	史密斯机	/images/exercises/0124-a.webp	/images/exercises/0124-b.webp	史密斯机深蹲、Smith Machine Squat
+0130	腿	双哑铃深蹲	哑铃	/images/exercises/0130-a.webp	/images/exercises/0130-b.webp	哑铃深蹲、双手哑铃深蹲、Dumbbell Squat
+local-goblet-squat	腿	高脚杯深蹲	哑铃或壶铃	/images/exercises/original/goblet-squat-a.webp	/images/exercises/original/goblet-squat-b.webp	高杯深蹲、哑铃高脚杯深蹲、壶铃高脚杯深蹲、Goblet Squat、Dumbbell Goblet Squat、Kettlebell Goblet Squat		双手在胸前托住哑铃或壶铃。脚掌踩稳，屈髋屈膝下蹲，膝盖朝向脚尖，踩地还原。		胸前持重站稳、屈髋屈膝下蹲
+local-bodyweight-squat	腿	徒手深蹲	徒手	/images/exercises/original/bodyweight-squat-a.webp	/images/exercises/original/bodyweight-squat-b.webp	自重深蹲、空手深蹲、Bodyweight Squat、Air Squat				站稳、屈髋屈膝下蹲
+local-pulse-squat	腿	脉冲深蹲	徒手	/images/exercises/original/pulse-squat-a.webp	/images/exercises/original/pulse-squat-b.webp	脉冲式深蹲、深蹲脉冲、徒手脉冲深蹲、徒手深蹲脉冲、Pulse Squat、Squat Pulse、Squat Pulses		双脚踩稳，屈髋屈膝下蹲到能稳定控制的深度。在低位小幅、连续地上下移动，每次维持脚跟贴地和膝盖朝向脚尖。		进入低位、在低位小幅上移
+0155	腿	弹力带深蹲	弹力带	/images/exercises/0155-a.webp	/images/exercises/0155-b.webp	弹力绳深蹲、Band Squat、Resistance Band Squat
+0123	腿	哈克深蹲	哈克深蹲机	/images/exercises/0123-a.webp	/images/exercises/0123-b.webp	哈克蹲、哈克机深蹲、器械哈克深蹲、Hack Squat、Machine Hack Squat
+0127	腿	腿举	腿举机	/images/exercises/0127-a.webp	/images/exercises/0127-b.webp	腿推、器械腿举、倒蹬、倒蹬腿举、倒蹬机腿举、Leg Press
+0142	腿	坐姿腿屈伸	腿屈伸机	/images/exercises/0142-a.webp	/images/exercises/0142-b.webp	腿屈伸、器械腿屈伸、坐姿伸腿、腿伸展、Leg Extension、Seated Leg Extension、Leg Extensions
+0117	腿	俯卧腿弯举	腿弯举机	/images/exercises/0117-a.webp	/images/exercises/0117-b.webp	俯卧屈腿、俯卧屈腿弯举、卧姿腿弯举、卧姿屈腿、Lying Leg Curl、Prone Leg Curl
+0119	腿	坐姿腿弯举	腿弯举机	/images/exercises/0119-a.webp	/images/exercises/0119-b.webp	坐姿屈腿、坐姿屈腿弯举、坐姿屈腿机、Seated Leg Curl
+0118	腿	罗马尼亚硬拉	杠铃	/images/exercises/0118-a.webp	/images/exercises/0118-b.webp	罗式硬拉、杠铃罗马尼亚硬拉、杠铃罗式硬拉、Romanian Deadlift、Barbell Romanian Deadlift、RDL、Barbell RDL
+local-dumbbell-rdl	腿	哑铃罗马尼亚硬拉	哑铃	/images/exercises/original/dumbbell-rdl-a.webp	/images/exercises/original/dumbbell-rdl-b.webp	哑铃罗式硬拉、哑铃 RDL、Dumbbell Romanian Deadlift、Dumbbell RDL		双手各持哑铃，膝微屈，髋向后移。哑铃贴近腿，背部保持自然伸展，再伸髋回到站姿。		站稳并垂握哑铃、髋向后移
+0099	腿	传统杠铃硬拉	杠铃	/images/exercises/0099-a.webp	/images/exercises/0099-b.webp	常规硬拉、常规杠铃硬拉、杠铃硬拉、传统硬拉、Conventional Deadlift、Barbell Deadlift、Conventional Barbell Deadlift
+local-sumo-deadlift	腿	相扑硬拉	杠铃			相扑式硬拉、相扑杠铃硬拉、杠铃相扑硬拉、Sumo Deadlift
+0115	腿	哑铃前弓步	哑铃	/images/exercises/0115-a.webp	/images/exercises/0115-b.webp	哑铃前弓箭步、哑铃前弓步蹲、哑铃前箭步蹲、Dumbbell Forward Lunge
+local-dumbbell-reverse-lunge	腿	哑铃反向弓步	哑铃			哑铃反向箭步蹲、哑铃后撤箭步蹲、哑铃后撤弓步、Dumbbell Reverse Lunge
+local-dumbbell-lunge-left	腿	左侧哑铃箭步蹲	哑铃	/images/exercises/original/dumbbell-lunge-left-a.webp	/images/exercises/original/dumbbell-lunge-left-b.webp	左腿哑铃箭步蹲、左侧哑铃弓步蹲、左侧哑铃弓箭步蹲、哑铃箭步蹲（左侧）、Left Dumbbell Lunge		双手各持哑铃，左脚在前，右脚在后。屈双膝下沉，再用左脚踩稳起身，左膝始终朝向脚尖。	哑铃箭步蹲、哑铃弓步蹲、哑铃弓箭步蹲、Dumbbell Lunge	左脚在前、屈膝下沉
+local-dumbbell-lunge-right	腿	右侧哑铃箭步蹲	哑铃	/images/exercises/original/dumbbell-lunge-right-a.webp	/images/exercises/original/dumbbell-lunge-right-b.webp	右腿哑铃箭步蹲、右侧哑铃弓步蹲、右侧哑铃弓箭步蹲、哑铃箭步蹲（右侧）、Right Dumbbell Lunge		双手各持哑铃，右脚在前，左脚在后。屈双膝下沉，再用右脚踩稳起身，右膝始终朝向脚尖。	哑铃箭步蹲、哑铃弓步蹲、哑铃弓箭步蹲、Dumbbell Lunge	右脚在前、屈膝下沉
+local-dumbbell-lunge-hold-left	腿	左侧哑铃箭步蹲保持	哑铃	/images/exercises/original/dumbbell-lunge-left-b.webp		左腿哑铃箭步蹲保持、左侧哑铃弓步蹲保持、左侧哑铃箭步蹲静态保持、哑铃箭步蹲保持（左侧）、哑铃箭步蹲（左侧）保持、Left Dumbbell Lunge Hold		双手各持哑铃，左脚在前，右脚在后。屈双膝到稳定的位置后保持姿势，左膝朝向脚尖，继续呼吸。	哑铃箭步蹲保持、哑铃弓步蹲保持、哑铃弓箭步蹲保持、Dumbbell Lunge Hold	低位保持
+local-dumbbell-lunge-hold-right	腿	右侧哑铃箭步蹲保持	哑铃	/images/exercises/original/dumbbell-lunge-right-b.webp		右腿哑铃箭步蹲保持、右侧哑铃弓步蹲保持、右侧哑铃箭步蹲静态保持、哑铃箭步蹲保持（右侧）、哑铃箭步蹲（右侧）保持、Right Dumbbell Lunge Hold		双手各持哑铃，右脚在前，左脚在后。屈双膝到稳定的位置后保持姿势，右膝朝向脚尖，继续呼吸。	哑铃箭步蹲保持、哑铃弓步蹲保持、哑铃弓箭步蹲保持、Dumbbell Lunge Hold	低位保持
+local-bodyweight-lunge	腿	徒手前弓步	徒手	/images/exercises/original/bodyweight-lunge-a.webp	/images/exercises/original/bodyweight-lunge-b.webp	徒手箭步蹲、徒手前箭步蹲、徒手前弓步蹲、Bodyweight Forward Lunge				前后站稳、屈双膝下沉
+local-bulgarian-split-squat	腿	保加利亚分腿蹲	徒手或哑铃、凳			保加利亚蹲、保加利亚单腿蹲、保加利亚分腿深蹲、后脚抬高分腿蹲、后脚垫高分腿蹲、哑铃保加利亚分腿蹲、徒手保加利亚分腿蹲、Bulgarian Split Squat、Rear Foot Elevated Split Squat、RFESS、保加利亚分腿蹲（哑铃）
+0137	腿	哑铃台阶上步	哑铃、踏台	/images/exercises/0137-a.webp	/images/exercises/0137-b.webp	哑铃踏台、哑铃登台阶、哑铃登阶、Dumbbell Step Up
+0157	腿	坐姿髋内收	髋内收机	/images/exercises/0157-a.webp	/images/exercises/0157-b.webp	器械坐姿髋内收、坐姿夹腿、大腿内收机、髋内收机、Seated Hip Adduction、Hip Adduction Machine
+0282	腿	站姿器械提踵	提踵机	/images/exercises/0282-a.webp	/images/exercises/0282-b.webp	器械站姿提踵、Standing Machine Calf Raise、Standing Calf Raise Machine
+0279	腿	坐姿器械提踵	提踵机	/images/exercises/0279-a.webp	/images/exercises/0279-b.webp	器械坐姿提踵、坐姿提踵机、Seated Machine Calf Raise、Seated Calf Raise Machine
+local-standing-calf-raise	腿	徒手站姿提踵	徒手	/images/exercises/original/standing-calf-a.webp	/images/exercises/original/standing-calf-b.webp	徒手提踵、自重提踵、徒手站姿踮脚、Bodyweight Calf Raise				双脚踩稳、前脚掌踩稳抬脚跟
+local-standing-dumbbell-calf-raise	腿	站姿哑铃提踵	哑铃	/images/exercises/original/dumbbell-calf-a.webp	/images/exercises/original/dumbbell-calf-b.webp	哑铃站姿提踵、双脚站姿哑铃提踵、站姿双脚哑铃提踵、Standing Dumbbell Calf Raise、Standing Dumbbell Calf Raises		双手各持哑铃垂在身侧，双脚平踩。前脚掌压地抬起双侧脚跟，在高点稍停再缓慢落下。	哑铃提踵、Dumbbell Calf Raise	双脚踩稳、前脚掌踩稳抬脚跟
+local-single-leg-calf-raise-left	腿	左侧单脚提踵	徒手	/images/exercises/original/single-calf-left-a.webp	/images/exercises/original/single-calf-left-b.webp	左侧单腿提踵、左脚提踵、左腿单腿提踵、单脚提踵（左侧）、左侧徒手单脚提踵、Left Single Leg Calf Raise		左脚支撑，右脚离地，需要时轻扶固定支撑物。用左前脚掌踩稳抬起左脚跟，再缓慢落下。	单脚提踵、单腿提踵、单脚踮脚、Single Leg Calf Raise	左脚支撑、抬起脚跟
+local-single-leg-calf-raise-right	腿	右侧单脚提踵	徒手	/images/exercises/original/single-calf-right-a.webp	/images/exercises/original/single-calf-right-b.webp	右侧单腿提踵、右脚提踵、右腿单腿提踵、单脚提踵（右侧）、右侧徒手单脚提踵、Right Single Leg Calf Raise		右脚支撑，左脚离地，需要时轻扶固定支撑物。用右前脚掌踩稳抬起右脚跟，再缓慢落下。	单脚提踵、单腿提踵、单脚踮脚、Single Leg Calf Raise	右脚支撑、抬起脚跟
+local-quad-stretch-left	腿	左侧大腿前侧拉伸	徒手	/images/exercises/original/quad-stretch-left-a.webp		左大腿前侧拉伸、左侧股四头肌拉伸、大腿前侧拉伸（左侧）、Left Quadriceps Stretch		右腿站稳，屈左膝，轻握左脚踝使脚跟靠近臀部。双膝靠近，感到左大腿前侧轻微牵拉后保持。	大腿前侧拉伸、股四头肌拉伸、Quadriceps Stretch	握住左侧脚踝
+local-quad-stretch-right	腿	右侧大腿前侧拉伸	徒手	/images/exercises/original/quad-stretch-right-a.webp		右大腿前侧拉伸、右侧股四头肌拉伸、大腿前侧拉伸（右侧）、Right Quadriceps Stretch		左腿站稳，屈右膝，轻握右脚踝使脚跟靠近臀部。双膝靠近，感到右大腿前侧轻微牵拉后保持。	大腿前侧拉伸、股四头肌拉伸、Quadriceps Stretch	握住右侧脚踝
+local-hinged-hamstring-stretch-left	腿	俯身左腿后侧拉伸	徒手	/images/exercises/original/hamstring-stretch-left-a.webp		俯身左大腿后侧拉伸、俯身左腿腘绳肌拉伸、左腿俯身后侧拉伸、俯身腿后侧拉伸（左侧）、Left Standing Hamstring Stretch		左脚向前伸，脚跟着地，右膝微屈。保持背部自然伸展，从髋部向前倾，感到左大腿后侧轻微牵拉后保持。	俯身腿后侧拉伸、俯身大腿后侧拉伸、俯身腘绳肌拉伸、Standing Hamstring Stretch	左脚伸直在前
+local-hinged-hamstring-stretch-right	腿	俯身右腿后侧拉伸	徒手	/images/exercises/original/hamstring-stretch-right-a.webp		俯身右大腿后侧拉伸、俯身右腿腘绳肌拉伸、右腿俯身后侧拉伸、俯身腿后侧拉伸（右侧）、Right Standing Hamstring Stretch		右脚向前伸，脚跟着地，左膝微屈。保持背部自然伸展，从髋部向前倾，感到右大腿后侧轻微牵拉后保持。	俯身腿后侧拉伸、俯身大腿后侧拉伸、俯身腘绳肌拉伸、Standing Hamstring Stretch	右脚伸直在前
+local-lunge-calf-stretch-left	腿	弓步左小腿后侧拉伸	徒手	/images/exercises/original/calf-stretch-left-a.webp		弓步左侧小腿后侧拉伸、左侧弓步小腿后侧拉伸、弓步小腿后侧拉伸（左侧）、Left Lunge Calf Stretch		左脚向后迈，脚尖朝前，左脚跟贴地。右膝弯曲，重心缓慢向前，感到后方左小腿轻微牵拉后保持。	弓步小腿后侧拉伸、弓步小腿拉伸、Lunge Calf Stretch	左脚跟贴地
+local-lunge-calf-stretch-right	腿	弓步右小腿后侧拉伸	徒手	/images/exercises/original/calf-stretch-right-a.webp		弓步右侧小腿后侧拉伸、右侧弓步小腿后侧拉伸、弓步小腿后侧拉伸（右侧）、Right Lunge Calf Stretch		右脚向后迈，脚尖朝前，右脚跟贴地。左膝弯曲，重心缓慢向前，感到后方右小腿轻微牵拉后保持。	弓步小腿后侧拉伸、弓步小腿拉伸、Lunge Calf Stretch	右脚跟贴地
+0109	臀	臀桥	徒手	/images/exercises/0109-a.webp	/images/exercises/0109-b.webp	仰卧臀桥、自重臀桥、徒手臀桥、Glute Bridge、Bodyweight Glute Bridge
+local-single-leg-glute-bridge	臀	单腿臀桥	徒手			单腿仰卧臀桥、单腿自重臀桥、单腿徒手臀桥、Single Leg Glute Bridge
+local-barbell-hip-thrust	臀	杠铃臀推	杠铃、凳			杠铃髋推、杠铃髋部推举、Barbell Hip Thrust
+local-machine-hip-thrust	臀	器械臀推	臀推机			器械髋推、臀推机、Machine Hip Thrust
+0112	臀	绳索后踢腿	低位滑轮、脚踝带	/images/exercises/0112-a.webp	/images/exercises/0112-b.webp	绳索臀部后踢、绳索后摆腿、拉力器后踢腿、绳索臀后踢、Cable Glute Kickback、Cable Kickback
+0156	臀	坐姿髋外展	髋外展机	/images/exercises/0156-a.webp	/images/exercises/0156-b.webp	器械坐姿髋外展、器械髋外展、坐姿腿外展、大腿外展机、髋外展机、Seated Hip Abduction、Hip Abduction Machine
+local-banded-lateral-walk	臀	弹力带侧向走	弹力带			弹力带侧向行走、弹力带侧步走、弹力带横向走、弹力带螃蟹走、Lateral Band Walk、Banded Lateral Walk
+local-clamshell	臀	侧卧蚌式开合	徒手或弹力带			蚌式开合、蚌式外展、侧卧蚌式、Clamshell
+local-donkey-kick	臀	跪姿后踢腿	徒手			四点跪姿后踢腿、四足跪姿后踢、跪姿臀部后踢、Donkey Kick
+local-wall-glute-stretch-left	臀	扶墙左侧臀部拉伸	墙面	/images/exercises/original/wall-glute-stretch-left-a.webp		扶墙左臀拉伸、扶墙左侧臀肌拉伸、左侧扶墙臀部拉伸、扶墙臀部拉伸（左侧）、Left Wall Supported Glute Stretch		面对墙扶稳，将左脚踝搭在右大腿上方。屈右膝并把臀部缓慢向后坐，感到左臀轻微牵拉后保持。	扶墙臀部拉伸、扶墙臀肌拉伸、Wall Supported Glute Stretch	左脚踝搭在对侧大腿
+local-wall-glute-stretch-right	臀	扶墙右侧臀部拉伸	墙面	/images/exercises/original/wall-glute-stretch-right-a.webp		扶墙右臀拉伸、扶墙右侧臀肌拉伸、右侧扶墙臀部拉伸、扶墙臀部拉伸（右侧）、Right Wall Supported Glute Stretch		面对墙扶稳，将右脚踝搭在左大腿上方。屈左膝并把臀部缓慢向后坐，感到右臀轻微牵拉后保持。	扶墙臀部拉伸、扶墙臀肌拉伸、Wall Supported Glute Stretch	右脚踝搭在对侧大腿
+0224	手臂	哑铃弯举	哑铃	/images/exercises/0224-a.webp	/images/exercises/0224-b.webp	哑铃二头弯举、哑铃肱二头肌弯举、站姿哑铃弯举、双臂站姿哑铃弯举、Dumbbell Biceps Curl、Dumbbell Curl、Dumbbell Curls
+0223	手臂	交替哑铃弯举	哑铃	/images/exercises/0223-a.webp	/images/exercises/0223-b.webp	哑铃交替弯举、站姿交替哑铃弯举、交替哑铃二头弯举、Alternating Dumbbell Curl
+0214	手臂	上斜交替哑铃弯举	哑铃、上斜凳	/images/exercises/0214-a.webp	/images/exercises/0214-b.webp	上斜哑铃交替弯举、哑铃上斜交替弯举、Alternating Incline Dumbbell Curl
+local-incline-dumbbell-curl	手臂	上斜哑铃弯举	哑铃、上斜凳			哑铃上斜弯举、上斜哑铃二头弯举、Incline Dumbbell Curl
+0227	手臂	锤式弯举	哑铃	/images/exercises/0227-a.webp	/images/exercises/0227-b.webp	哑铃锤式弯举、槌式弯举、哑铃槌式弯举、哑铃中立握弯举、Hammer Curl、Dumbbell Hammer Curl、Hammer Curls
+0211	手臂	杠铃弯举	直杠	/images/exercises/0211-a.webp	/images/exercises/0211-b.webp	杠铃二头弯举、站姿杠铃弯举、直杠弯举、Barbell Curl、Straight Bar Curl
+0226	手臂	EZ 杠弯举	EZ 杠	/images/exercises/0226-a.webp	/images/exercises/0226-b.webp	曲杆弯举、曲杠弯举、曲杆杠铃弯举、EZ Bar Curl
+0212	手臂	站姿绳索弯举	低位滑轮、直杆	/images/exercises/0212-a.webp	/images/exercises/0212-b.webp	绳索弯举、拉力器弯举、绳索二头弯举、Cable Curl、Standing Cable Curl
+0220	手臂	哑铃集中弯举	哑铃、凳	/images/exercises/0220-a.webp	/images/exercises/0220-b.webp	单臂哑铃集中弯举、哑铃集中二头弯举、Concentration Curl
+0236	手臂	器械牧师椅弯举	弯举机	/images/exercises/0236-a.webp	/images/exercises/0236-b.webp	器械斜托弯举、弯举机牧师椅弯举、Machine Preacher Curl
+0239	手臂	杠铃牧师椅弯举	杠铃、牧师椅	/images/exercises/0239-a.webp	/images/exercises/0239-b.webp	杠铃斜托弯举、杠铃牧师凳弯举、Barbell Preacher Curl
+0206	手臂	绳索下压	高位滑轮、绳把	/images/exercises/0206-a.webp	/images/exercises/0206-b.webp	绳索三头下压、绳索肱三头肌下压、绳把下压、绳把肱三头肌下压、龙门架绳索下压、Rope Triceps Pushdown、Triceps Rope Pushdown、绳把三头下压
+0205	手臂	直杆三头下压	高位滑轮、直杆	/images/exercises/0205-a.webp	/images/exercises/0205-b.webp	直杆下压、直杠下压、直杠三头下压、绳索直杆下压、Straight Bar Triceps Pushdown
+0207	手臂	V 把三头下压	高位滑轮、V 把	/images/exercises/0207-a.webp	/images/exercises/0207-b.webp	V 把下压、V 杆下压、V 杆三头下压、V Bar Triceps Pushdown
+0181	手臂	仰卧哑铃臂屈伸	哑铃、平板凳	/images/exercises/0181-a.webp	/images/exercises/0181-b.webp	仰卧哑铃肘屈伸、哑铃仰卧臂屈伸、仰卧双手握单哑铃臂屈伸、Lying Dumbbell Triceps Extension
+0184	手臂	仰卧双哑铃臂屈伸	哑铃、平板凳	/images/exercises/0184-a.webp	/images/exercises/0184-b.webp	仰卧双臂哑铃臂屈伸、仰卧双哑铃肘屈伸、Two Dumbbell Lying Triceps Extension
+0194	手臂	坐姿哑铃过顶臂屈伸	哑铃、靠背凳	/images/exercises/0194-a.webp	/images/exercises/0194-b.webp	坐姿哑铃颈后臂屈伸、坐姿双手哑铃过顶臂屈伸、坐姿哑铃过头臂屈伸、Seated Dumbbell Overhead Triceps Extension
+0198	手臂	站姿哑铃过顶臂屈伸	哑铃	/images/exercises/0198-a.webp	/images/exercises/0198-b.webp	站姿哑铃颈后臂屈伸、站姿双手哑铃过顶臂屈伸、Standing Dumbbell Overhead Triceps Extension
+local-overhead-cable-extension	手臂	绳索过顶臂屈伸	滑轮、绳把			绳索过头臂屈伸、绳索颈后臂屈伸、绳索过顶三头伸展、绳索过头三头伸展、Cable Overhead Triceps Extension、Rope Overhead Triceps Extension
+0204	手臂	凳上单臂哑铃后伸	哑铃、平板凳	/images/exercises/0204-a.webp	/images/exercises/0204-b.webp	支撑单臂哑铃臂屈伸、凳上单臂哑铃臂屈伸、扶凳哑铃后伸、Bench Supported Dumbbell Triceps Kickback
+0172	手臂	直身双杠臂屈伸	双杠	/images/exercises/0172-a.webp	/images/exercises/0172-b.webp	三头双杠臂屈伸、双杠臂屈伸（练三头）、Triceps Dip、Upright Parallel Bar Dip
+local-assisted-dip	手臂	器械辅助双杠臂屈伸	辅助引体双杠机			辅助双杠臂屈伸、助力双杠臂屈伸、Assisted Dip
+0188	手臂	窄距俯卧撑	徒手	/images/exercises/0188-a.webp	/images/exercises/0188-b.webp	窄手俯卧撑、窄握俯卧撑、Close Grip Push Up
+0049	手臂	窄握杠铃卧推	杠铃、平板凳	/images/exercises/0049-a.webp	/images/exercises/0049-b.webp	窄距杠铃卧推、窄握卧推、窄距卧推、Close Grip Barbell Bench Press
+local-plank	核心	平板支撑	徒手	/images/exercises/original/plank-a.webp		肘撑平板、前臂平板支撑、平板肘撑、Plank、Forearm Plank、平板支撑（肘撑）				前臂和脚趾支撑
+0113	核心	侧桥	徒手	/images/exercises/0113-a.webp	/images/exercises/0113-b.webp	侧平板支撑、侧支撑、Side Plank
+local-dead-bug	核心	死虫式	徒手	/images/exercises/original/dead-bug-a.webp	/images/exercises/original/dead-bug-b.webp	死虫、仰卧死虫、仰卧死虫式、Dead Bug				抬起双臂和双腿、伸出对侧手和脚
+local-bird-dog	核心	鸟狗式	徒手	/images/exercises/original/bird-dog-a.webp	/images/exercises/original/bird-dog-b.webp	鸟狗、四点跪姿对侧伸展、Bird Dog				四点支撑、伸出对侧手和脚
+local-pallof-press	核心	绳索帕洛夫推	滑轮、单手柄			绳索抗旋转推、Pallof Press、Cable Pallof Press
+0291	核心	卷腹	徒手	/images/exercises/0291-a.webp	/images/exercises/0291-b.webp	仰卧卷腹、徒手卷腹、Crunch、Abdominal Crunch、Crunches	腹
+0287	核心	反向卷腹	徒手	/images/exercises/0287-a.webp	/images/exercises/0287-b.webp	反向仰卧卷腹、仰卧屈膝提臀、Reverse Crunch	腹
+0284	核心	自行车卷腹	徒手	/images/exercises/0284-a.webp	/images/exercises/0284-b.webp	仰卧自行车卷腹、仰卧蹬车卷腹、Bicycle Crunch	腹
+0021	核心	平凳仰卧举腿	平板凳	/images/exercises/0021-a.webp	/images/exercises/0021-b.webp	平凳举腿、平板凳仰卧举腿、平凳仰卧抬腿、Flat Bench Leg Raise	腹
+local-lying-leg-raise	核心	仰卧举腿	徒手			仰卧抬腿、地面仰卧举腿、Lying Leg Raise、Floor Leg Raise	腹
+local-hanging-knee-raise	核心	悬垂举膝	单杠			悬垂屈膝举腿、悬垂提膝、悬垂屈膝抬腿、Hanging Knee Raise、悬垂举腿（屈膝）	腹
+local-hanging-leg-raise	核心	悬垂举腿	单杠			悬垂抬腿、悬垂直腿上举、悬垂直腿举腿、Hanging Leg Raise、Hanging Straight Leg Raise	腹
+0288	核心	坐姿绳索卷腹	高位滑轮、绳把、凳	/images/exercises/0288-a.webp	/images/exercises/0288-b.webp	坐姿拉力器卷腹、Seated Cable Crunch、龙门架坐姿卷腹、龙门架卷腹（坐姿）	腹
+local-kneeling-cable-crunch	核心	跪姿绳索卷腹	高位滑轮、绳把			跪姿卷腹、跪姿拉力器卷腹、绳索跪姿卷腹、龙门架跪姿卷腹、Kneeling Cable Crunch、龙门架卷腹（跪姿）	腹
+local-kneeling-ab-wheel	核心	跪姿健腹轮	健腹轮			跪姿腹轮、跪姿腹轮滚动、跪姿健腹轮滚动、Kneeling Ab Wheel Rollout	腹
+0286	核心	跪姿杠铃滚腹	杠铃	/images/exercises/0286-a.webp	/images/exercises/0286-b.webp	跪姿杠铃前滚、跪姿杠铃滚动卷腹、Kneeling Barbell Rollout	腹
+local-russian-twist	核心	俄罗斯转体	徒手或负重			俄式转体、坐姿俄罗斯转体、Russian Twist	腹
+local-sit-up	核心	仰卧起坐	徒手			徒手仰卧起坐、Sit Up	腹
+local-ankle-rock-left	腿	弓步左小腿动态拉伸	徒手	/images/exercises/original/calf-rock-left-a.webp	/images/exercises/original/calf-rock-left-b.webp	左侧弓步小腿动态拉伸、弓步小腿动态拉伸（左侧）		左脚放前，脚掌踩稳，右膝靠近地面。让左膝沿脚尖方向缓慢前移，保持前脚跟贴地，再回到起始位。	弓步小腿动态拉伸	脚掌踩稳、膝向前移动
+local-ankle-rock-right	腿	弓步右小腿动态拉伸	徒手	/images/exercises/original/calf-rock-right-a.webp	/images/exercises/original/calf-rock-right-b.webp	右侧弓步小腿动态拉伸、弓步小腿动态拉伸（右侧）		右脚放前，脚掌踩稳，左膝靠近地面。让右膝沿脚尖方向缓慢前移，保持前脚跟贴地，再回到起始位。	弓步小腿动态拉伸	脚掌踩稳、膝向前移动
+local-knee-warmup	腿	膝关节热身	徒手	/images/exercises/original/knee-warmup-a.webp	/images/exercises/original/knee-warmup-b.webp	双膝关节热身、站姿膝关节热身		双脚并拢，屈髋屈膝，双手轻搭膝盖。双膝靠近，小幅缓慢画圈，再换方向。		轻屈膝、双膝小幅画圈
+local-dynamic-squat-hip-stretch	臀	蹲姿动态髋部拉伸	徒手	/images/exercises/original/hip-squat-a.webp	/images/exercises/original/hip-squat-b.webp	动态蹲姿髋部拉伸、蹲姿动态开髋		双脚分开，脚尖略朝外。蹲到能稳定控制的深度，手肘轻触膝内侧，保持双脚踩稳并左右移动重心。		向一侧移重心、换另一侧
+local-dumbbell-overhead-march	腿	哑铃上举保持 + 原地踏步	哑铃	/images/exercises/original/overhead-march-a.webp	/images/exercises/original/overhead-march-b.webp	哑铃上举原地踏步、哑铃举过头原地踏步、哑铃上举保持原地踏步		双手各持一只哑铃举过头，站稳后保持肋骨与骨盆对齐，交替抬膝踏步。		抬左膝、抬右膝
+local-dumbbell-goblet-squat-hold	腿	哑铃高脚杯深蹲保持	哑铃	/images/exercises/original/goblet-squat-b.webp		高脚杯哑铃深蹲保持、哑铃高脚杯深蹲静态保持、哑铃高杯深蹲保持		双手在胸前托住一只哑铃，下蹲到能稳定控制的深度。双脚踩稳，膝盖朝向脚尖，在低位继续呼吸。		低位保持
+local-dumbbell-rdl-hold	腿	哑铃罗马尼亚硬拉保持	哑铃	/images/exercises/original/dumbbell-rdl-b.webp		哑铃罗式硬拉保持、哑铃 RDL 保持、哑铃罗马尼亚硬拉静态保持		双手各持哑铃，膝微屈，髋向后移。哑铃贴近腿，背部保持自然伸展；在能控制的位置短暂停留。		髋向后移并保持

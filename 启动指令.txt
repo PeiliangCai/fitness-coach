@@ -1,0 +1,5 @@
+在项目根目录的 Windows 终端运行
+wsl.exe -d Ubuntu-22.04 --exec bash ./src/backend/run-remote.sh
+
+项目位于桌面的 projects\fitness-coach 时，也可以从任意目录的 PowerShell 运行
+wsl.exe -d Ubuntu-22.04 --cd "$env:USERPROFILE\Desktop\projects\fitness-coach" --exec bash ./src/backend/run-remote.sh

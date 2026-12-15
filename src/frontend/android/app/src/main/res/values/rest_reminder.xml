@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rest_reminder_channel">%1$s · 训练计时</string>
+    <string name="rest_reminder_countdown">训练计时</string>
+    <string name="rest_reminder_finished">休息结束</string>
+    <string name="rest_reminder_next_set">可以开始下一组了。</string>
+    <string name="rest_reminder_stop">停止提醒</string>
+    <string name="set_reminder_finished">本组完成</string>
+    <string name="set_reminder_action">「%1$s」已完成。</string>
+</resources>

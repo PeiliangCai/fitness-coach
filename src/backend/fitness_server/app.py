@@ -15,10 +15,16 @@ from .billing.purchases import apple_purchases
 from .billing.wechat import wechat_pay
 from .billing.wechat_orders import router as wechat_router
 from .coaching import routes as coaching_routes
+from .coaching.diagnostics import CoachingDiagnostics
 from .coaching.providers import coaching_provider
+from .downloads.routes import assets as download_assets, router as download_router
+from .feedback import routes as feedback_routes
 from .records import routes as record_routes
+from .records.plans import PLAN_FEATURES_HEADER
 from .settings import Settings
 from .storage.database import Database
+from .updates.github_redirects import GithubReleaseRedirects
+from .updates.routes import router as update_router
 
 
 def is_loopback(address):
@@ -28,7 +34,7 @@ def is_loopback(address):
         return False
 
 
-def create_app(settings: Settings | None = None, *, live_qa_provider=None):
+def create_app(settings: Settings | None = None, *, live_qa_provider=None, coaching_diagnostics_path=None):
     settings = settings or Settings.from_environment()
     if live_qa_provider is not None and settings.mode != "test":
         raise ValueError("真实模型验收只能使用隔离测试设置")
@@ -43,7 +49,15 @@ def create_app(settings: Settings | None = None, *, live_qa_provider=None):
         app.state.coaching = live_qa_provider if live_qa_provider is not None else coaching_provider(settings.local_providers)
         app.state.apple_purchases = apple_purchases(settings.mode)
         app.state.wechat = wechat_pay(settings.mode)
-        yield
+        diagnostics = CoachingDiagnostics(settings.mode, coaching_diagnostics_path)
+        app.state.coaching_diagnostics = diagnostics
+        redirects = GithubReleaseRedirects(settings.android_mirror_proxy)
+        app.state.android_mirror_redirects = redirects
+        try:
+            yield
+        finally:
+            redirects.close()
+            diagnostics.close()
 
     api = FastAPI(
         title="Fitness Coach API", version="1", lifespan=lifespan, redirect_slashes=False,
@@ -69,7 +83,7 @@ def create_app(settings: Settings | None = None, *, live_qa_provider=None):
 
     if settings.cors_origins:
         api.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["GET", "POST"],
-                           allow_headers=["Authorization", "Content-Type"])
+                           allow_headers=["Authorization", "Content-Type", PLAN_FEATURES_HEADER])
 
     v1 = APIRouter(prefix="/api/v1")
 
@@ -83,7 +97,10 @@ def create_app(settings: Settings | None = None, *, live_qa_provider=None):
             result["testMode"] = True
         return result
 
-    for router in (account_routes.router, record_routes.router, wallet_routes.router, wechat_router, coaching_routes.router):
+    for router in (account_routes.router, record_routes.router, wallet_routes.router, wechat_router,
+                   coaching_routes.router, feedback_routes.router, update_router):
         v1.include_router(router)
     api.include_router(v1)
+    api.include_router(download_router)
+    api.mount("/download/assets", download_assets)
     return api

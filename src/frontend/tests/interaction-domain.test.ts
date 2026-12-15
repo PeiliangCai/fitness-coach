@@ -71,12 +71,12 @@ test('退出恢复组间计时，开始下一组记录实测间歇且预填下�
 
   const inProgress = startSet(reopened, nextExercise(reopened)!, second)
   assert.equal(inProgress.exercises[0].actualSets.length, 1)
-  assert.equal(inProgress.activeSet?.actualRestSeconds, 160)
+  assert.equal(inProgress.activeSet?.actualRestSeconds, 163)
   assert.equal(inProgress.activeSet?.weightKg, 40)
   assert.equal(inProgress.activeSet?.reps, 8)
   assert.equal(inProgress.rest, undefined)
-  const secondSet = completeSet(inProgress, 40, 8, second)
-  assert.equal(secondSet.exercises[0].actualSets[1].actualRestSeconds, 160)
+  const secondSet = completeSet(inProgress, 40, 8, new Date(second.getTime() + 3_000))
+  assert.equal(secondSet.exercises[0].actualSets[1].actualRestSeconds, 163)
 })
 
 test('导入和教练草案只接受训练模板字段和有效目标值', () => {

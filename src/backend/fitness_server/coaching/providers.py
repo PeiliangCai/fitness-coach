@@ -8,6 +8,9 @@ from urllib.parse import urlsplit
 import httpx
 
 from ..api.errors import ApiError
+from .ability import FUTURE_ONLY
+from .plan_import import fixed_plan_import
+from .plan_revision import fixed_plan_revision
 
 BASIC_MODELS = {"gpt-6-luna", "deepseek-v4-flash"}
 PREMIUM_MODELS = {"deepseek-v4-pro"}
@@ -15,8 +18,9 @@ DEFAULT_OUTPUT_LIMIT = 8192
 
 
 class UncertainCall(Exception):
-    def __init__(self, reason, http_status=None, reply=None):
-        super().__init__(reason)
+    def __init__(self, error_type, http_status=None, reply=None):
+        super().__init__(error_type)
+        self.error_type = error_type
         self.http_status = http_status
         self.reply = reply
 
@@ -113,6 +117,8 @@ def read_completion(payload, status):
     finish_reason = first.get("finish_reason") if isinstance(first, dict) else None
     message = first.get("message") if isinstance(first, dict) else None
     content = message.get("content") if isinstance(message, dict) else None
+    if content is None and isinstance(message, dict) and isinstance(message.get("parsed"), dict):
+        content = message["parsed"]
     provider_id = payload.get("id")
     model_id = payload.get("model")
     return Completion(
@@ -166,9 +172,9 @@ class Agicto:
                     json=request_body,
                 )
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as error:
-            raise ApiError(503, "AI_PROVIDER_UNAVAILABLE", "暂时无法连接模型，可沿用原任务重试。", True) from error
+            raise ProviderHttpError("AI_PROVIDER_UNAVAILABLE", "暂时无法连接模型。", None, True) from error
         except httpx.HTTPError as error:
-            raise UncertainCall("provider response interrupted") from error
+            raise UncertainCall("provider_response_interrupted") from error
 
         try:
             payload = response.json()
@@ -177,7 +183,7 @@ class Agicto:
         status = response.status_code
         if status != 200:
             if isinstance(payload, dict) and isinstance(payload.get("usage"), dict) and payload["usage"]:
-                raise UncertainCall(f"provider returned HTTP {status} with usage", status, read_completion(payload, status))
+                raise UncertainCall("provider_http_error_with_usage", status, read_completion(payload, status))
             diagnostic = http_error_diagnostic(payload)
             if status == 429:
                 raise ProviderHttpError("AI_PROVIDER_UNAVAILABLE", "模型暂时繁忙，可沿用原任务重试。", status, True, diagnostic)
@@ -185,9 +191,9 @@ class Agicto:
                 raise ProviderHttpError("AI_NOT_CONFIGURED", "模型服务的访问配置尚未就绪。", status, diagnostic=diagnostic)
             if status in {400, 413, 422}:
                 raise ProviderHttpError("AI_PROVIDER_REJECTED", "模型服务未接受该请求。", status, diagnostic=diagnostic)
-            raise UncertainCall(f"provider returned HTTP {status}", status)
+            raise UncertainCall("provider_http_error", status)
         if not isinstance(payload, dict):
-            raise UncertainCall("provider response was not a JSON object", status)
+            raise UncertainCall("provider_invalid_envelope", status)
         return read_completion(payload, status)
 
 
@@ -200,8 +206,14 @@ class LocalCoach:
     def complete(self, model, messages, kind, context):
         nutrition = {
             "ranges": {"kcal": [2250, 2450], "protein": [110, 130], "carbs": [240, 300], "fat": [65, 80]},
-            "explanation": "本机演练使用的固定营养目标。",
+            "summary": "以规律用餐为起点，照顾日常训练和恢复。",
+            "adjustment": "先记录 2–3 周的平均体重和训练表现，再按自己的目标小幅调整。",
+            "explanation": "每餐搭配一份蛋白质食物，并依当天的饥饿感和活动安排主食。每天使用同一套营养目标，连续观察变化后再调整。",
         }
+        if kind == "nutrition" and (estimate := context.get("targetEstimate")):
+            nutrition.update(ranges=estimate["ranges"], energyEstimate=estimate["energyEstimate"], basis=estimate["basis"])
+        if kind == "nutrition" and (revision := context.get("revisionRequest")):
+            nutrition = revision["draft"]
         training = {
             "plan": {"name": "本机双日训练草案", "days": [
                 {"title": "上肢训练", "type": "train", "exercises": [{
@@ -213,12 +225,79 @@ class LocalCoach:
             "rationale": "本机演练草案，可确认重量后采纳。",
             "evidence": ["演练使用固定组次与间歇。"],
         }
-        meal = self.meal(context.get("meal", {}))
-        output = {"plan": training, "review": training, "nutrition": nutrition, "meal": meal}[kind]
+        if kind == "meal":
+            output = self.meal(context.get("meal", {}))
+        elif kind == "chat":
+            output = self.chat(context)
+        elif kind == "plan_import":
+            output = fixed_plan_import(context["lines"])
+        elif kind == "plan" and (revision := context.get("planRevision")) is not None:
+            output = fixed_plan_revision(revision.feedback)
+        elif kind == "plan" and "trainingAbility" in context:
+            output = self.ability_plan(context)
+        else:
+            output = {"plan": training, "review": training, "nutrition": nutrition}[kind]
         return Completion(json.dumps(output, ensure_ascii=False), {"prompt_tokens": 120, "completion_tokens": 80}, "local", model)
 
+    def ability_plan(self, context):
+        ability = context["trainingAbility"]
+        level = ability["level"]
+        sets, reps_min, reps_max, rest, rationale = {
+            "beginner": (2, 6, 8, 90, "刚开始训练，先用较少工作组熟悉动作，观察恢复。"),
+            "regular": (3, 8, 10, 120, "已经规律训练，以可控工作组作为起点，每个新动作单独试做。"),
+            "returning": (1, 6, 8, 120, "正在恢复训练，先用轻量工作组重新评估，再按动作控制与恢复调整。"),
+        }[level]
+        if level == "returning" and not ability.get("needsReassessment"):
+            rationale = "正在恢复训练，以最近能完成的动作作为参考，轻量试做后按当次表现调整。"
+        moves = [("sit-to-stand", "徒手坐站"), ("wall-push-up", "靠墙俯卧撑")]
+        progression = "首组保留余力。连续两次所有工作组都达到次数上限、动作可控且恢复充分时，再采用小幅进阶。"
+        exercises = [{
+            "id": identifier, "name": name, "sets": sets, "repsMin": reps_min, "repsMax": reps_max,
+            "weightKg": 0, "restSeconds": rest, "progression": progression,
+        } for identifier, name in moves]
+        evidence = [f"{name}：建议以徒手试做确认当次难度。" for _, name in moves]
+
+        performance = ability.get("recentPerformance", "")
+        equipment = context.get("preferences", {}).get("equipment", "")
+        bench = re.search(
+            r"杠铃卧推\s*(?P<weight>\d{1,3}(?:\.\d+)?)\s*(?:kg|公斤|千克)[\s，,]*"
+            r"(?P<sets>[1-4])\s*组\s*(?:各|每组)?\s*(?P<reps>[3-9]|1[0-5])\s*次",
+            performance, re.I,
+        )
+        if (level == "regular" and bench and not FUTURE_ONLY.search(performance)
+                and not re.search(r"以前|停训|停练|不稳|失败", performance)
+                and all(item in equipment for item in ("杠铃", "卧推凳", "安全杆"))
+                and not re.search(r"(?:没有|没|无|不用)[^，。；]{0,12}(?:杠铃|卧推凳|安全杆)", equipment)):
+            weight = float(bench["weight"])
+            sets = int(bench["sets"])
+            reps_max = int(bench["reps"])
+            exercises[1] = {
+                "id": "bench", "name": "杠铃卧推", "sets": sets, "repsMin": max(reps_max - 2, 1),
+                "repsMax": reps_max, "weightKg": weight, "restSeconds": rest,
+                "progression": f"设好安全杆并从较轻重量热身。{progression}",
+            }
+            evidence[1] = f"杠铃卧推：本人自述近期以 {weight:g} 公斤完成 {sets} 组各 {reps_max} 次，首组复核。"
+
+        title = {"beginner": "入门训练", "regular": "规律训练", "returning": "恢复评估"}[level]
+        return {
+            "plan": {"name": f"本机{title}草案", "days": [
+                {"title": title, "type": "train", "exercises": exercises},
+                {"title": "休息", "type": "rest", "exercises": []},
+            ]},
+            "rationale": rationale,
+            "evidence": evidence,
+        }
+
+    def chat(self, context):
+        message = context.get("message", "")
+        if "改成周三" in message and context.get("history"):
+            return {"topic": "training", "reply": "把原定训练挪到周三，保留周日的训练。两次都按 45 分钟安排。", "options": ["如何调整两次训练的内容？"]}
+        if "45分钟" in message or "45 分钟" in message:
+            return {"topic": "training", "reply": "在每次 45 分钟的范围内，可以先安排两项主要动作，再根据剩余时间增加一项辅助动作。", "options": ["怎么分配每项动作的时间？"]}
+        return {"topic": "clarify", "reply": "你最近想先调整训练时间、饮食目标，还是恢复安排？", "options": ["讨论训练时间", "讨论饮食目标", "讨论恢复安排"]}
+
     def meal(self, context):
-        answered = bool(context.get("answers"))
+        answered = "confirmation" in context or bool(context.get("answers"))
         known = any("500" in row.get("note", "") for row in context.get("rows", []))
         questions = [] if answered or known else [
             {"id": "portion", "prompt": "主要食物的份量接近哪一项？", "options": ["半份", "一份", "不清楚"]},
@@ -264,6 +343,10 @@ def coaching_provider(local):
 
 
 def completion_output(value):
+    if isinstance(value, list) and all(isinstance(part, dict) and part.get("type") in ("text", "output_text") and isinstance(part.get("text"), str) for part in value):
+        value = "".join(part["text"] for part in value)
+    if isinstance(value, dict):
+        value = json.dumps(value, ensure_ascii=False)
     if not isinstance(value, str) or len(value.encode()) > 140_000:
         raise ValueError("completion content")
     value = value.strip()
